@@ -226,6 +226,42 @@
             justify-content: center;
             line-height: 1;
         }
+
+        /* Mejoras para móviles */
+        @media (max-width: 600px) {
+            body {
+                padding: 5px;
+            }
+
+            .card {
+                padding: 10px;
+            }
+
+            h1 {
+                font-size: 1.2em;
+            }
+
+            table {
+                display: block;
+                overflow-x: auto;
+            }
+
+            .nav-tabs {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+
+            .nav-tabs a {
+                padding: 4px 8px;
+                font-size: 0.8em;
+            }
+
+            th,
+            td {
+                padding: 8px 5px;
+                font-size: 0.8em;
+            }
+        }
     </style>
 </head>
 
