@@ -14,7 +14,7 @@
     <script src="firebase-config.js?v=1.0.4"></script>
     <style>
         body {
-            font-family: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-family: 'Poppins', sans-serif;
             line-height: 1.4;
             background-color: #f0f2f5;
             color: #4a5568;
@@ -80,17 +80,6 @@
             vertical-align: middle;
         }
 
-        tbody tr:nth-child(4n+1),
-        tbody tr:nth-child(4n+2) {
-            background-color: #ffffff;
-        }
-
-        tbody tr:nth-child(4n+3),
-        tbody tr:nth-child(4n) {
-            background-color: #f8fafc;
-        }
-
-        /* Colores pastel para diferenciar días */
         tbody tr:nth-of-type(odd) td:first-child {
             border-left: 5px solid #4299e1;
             background-color: #ebf8ff;
@@ -147,16 +136,8 @@
             background-color: #718096;
         }
 
-        .button-move:hover {
-            background-color: #4a5568;
-        }
-
         .button-delete {
             background-color: #e53e3e;
-        }
-
-        .button-delete:hover {
-            background-color: #c53030;
         }
 
         .actions-cell {
@@ -178,14 +159,6 @@
             border-radius: 4px;
         }
 
-        .button-add {
-            width: 100%;
-        }
-
-        button:hover {
-            background-color: #2b6cb0;
-        }
-
         .nav-tabs {
             display: flex;
             gap: 8px;
@@ -201,12 +174,7 @@
             padding: 6px 12px;
             border-radius: 6px;
             font-weight: 500;
-            transition: background-color 0.2s, color 0.2s;
             font-size: 0.9em;
-        }
-
-        .nav-tabs a:hover {
-            background-color: #ebf8ff;
         }
 
         .nav-tabs a.active {
@@ -227,16 +195,7 @@
             line-height: 1;
         }
 
-        /* Mejoras para móviles */
         @media (max-width: 600px) {
-            body {
-                padding: 5px;
-            }
-
-            .card {
-                padding: 10px;
-            }
-
             h1 {
                 font-size: 1.2em;
             }
@@ -245,28 +204,11 @@
                 display: block;
                 overflow-x: auto;
             }
-
-            .nav-tabs {
-                flex-wrap: wrap;
-                justify-content: center;
-            }
-
-            .nav-tabs a {
-                padding: 4px 8px;
-                font-size: 0.8em;
-            }
-
-            th,
-            td {
-                padding: 8px 5px;
-                font-size: 0.8em;
-            }
         }
     </style>
 </head>
 
 <body>
-
     <div class="container">
         <nav class="nav-tabs">
             <a href="nochevieja.html">Planificador General</a>
@@ -278,7 +220,7 @@
 
         <section class="card"
             style="padding: 15px; background-color: #ebf8ff; border-left: 5px solid #3182ce; display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
-            <label for="year-select" style="font-weight: 600; color: #2b6cb0;">Año de Planificación:</label>
+            <label for="year-select" style="font-weight: 600; color: #2b6cb0;">Año:</label>
             <select id="year-select" onchange="changeYear()" style="width: auto; padding: 4px 8px;">
                 <option value="2024">2024</option>
                 <option value="2025" selected>2025</option>
@@ -291,7 +233,6 @@
                 Guardado</span>
         </section>
 
-        <!-- SECCIÓN PLAN DE COMIDAS -->
         <section id="plan-comidas" class="card">
             <table id="meal-plan-table">
                 <thead>
@@ -302,11 +243,9 @@
                         <th style="width: 15%;">Acciones</th>
                     </tr>
                 </thead>
-                <tbody>
-                    <!-- Las filas de los días se añadirán aquí -->
-                </tbody>
+                <tbody></tbody>
             </table>
-            <button onclick="addDay()" class="button-add">Añadir Día</button>
+            <button onclick="addDay()" style="width:100%">Añadir Día</button>
         </section>
     </div>
 
@@ -319,438 +258,152 @@
         const STORAGE_KEY = 'plannerData';
         const ACTIVE_YEAR_KEY = 'activeYear';
         let draggedItem = null;
+        let isSaving = false;
 
-        function getCurrentYear() {
-            const yearSelect = document.getElementById('year-select');
-            if (yearSelect) return yearSelect.value;
-            return localStorage.getItem(ACTIVE_YEAR_KEY) || "2025";
-        }
+        function getCurrentYear() { return document.getElementById('year-select')?.value || localStorage.getItem(ACTIVE_YEAR_KEY) || "2025"; }
 
         async function changeYear() {
-            const yearSelect = document.getElementById('year-select');
-            if (yearSelect) {
-                localStorage.setItem(ACTIVE_YEAR_KEY, yearSelect.value);
-            }
-            await loadData();
+            localStorage.setItem(ACTIVE_YEAR_KEY, getCurrentYear());
+            await refreshFromFirebase();
+            setupRealtimeSync();
         }
 
         function getPlannerData() {
             const year = getCurrentYear();
-            const storageKeyYear = STORAGE_KEY + '_' + year;
-            let savedData = localStorage.getItem(storageKeyYear);
-
-            if (!savedData) {
-                // 1. Intentar cargar de 2025 como base para años posteriores
-                const data2025 = localStorage.getItem(STORAGE_KEY + '_2025');
-                if (data2025) {
-                    console.log("Copiando datos de 2025 como base para " + year);
-                    localStorage.setItem(storageKeyYear, data2025);
-                    savedData = data2025;
-                } else {
-                    // 2. Si no hay 2025, intentar migración de datos antiguos (sin año)
-                    const legacyData = localStorage.getItem(STORAGE_KEY);
-                    if (legacyData) {
-                        localStorage.setItem(storageKeyYear, legacyData);
-                        savedData = legacyData;
-                    }
-                }
-            }
-
-            return savedData ? JSON.parse(savedData) : { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
+            const key = STORAGE_KEY + '_' + year;
+            const saved = localStorage.getItem(key);
+            if (!saved && year === "2026") return JSON.parse(localStorage.getItem(STORAGE_KEY + '_2025') || 'null') || { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
+            return saved ? JSON.parse(saved) : { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
         }
 
-        function handleDragStart(e) {
-            draggedItem = this;
-            this.classList.add('dragging');
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', this.querySelector('span[contenteditable]').textContent);
-        }
-
-        function handleDragEnd(e) {
-            this.classList.remove('dragging');
-            document.querySelectorAll('.meal-cell').forEach(cell => cell.classList.remove('drag-over'));
-            draggedItem = null;
-        }
-
-        function handleDragOver(e) {
-            if (e.preventDefault) {
-                e.preventDefault();
-            }
-            e.dataTransfer.dropEffect = 'move';
-            return false;
-        }
-
-        function handleDragEnter(e) {
-            this.classList.add('drag-over');
-        }
-
-        function handleDragLeave(e) {
-            this.classList.remove('drag-over');
-        }
-
-        function handleDrop(e) {
-            if (e.stopPropagation) {
-                e.stopPropagation();
-            }
-
-            if (draggedItem) {
-                let list = this.querySelector('ul');
-                if (!list) {
-                    list = document.createElement('ul');
-                    const addButton = this.querySelector('.add-meal-item-btn');
-                    this.insertBefore(list, addButton);
-                }
-
-                const afterElement = getDragAfterElement(list, e.clientY);
-                if (afterElement == null) {
-                    list.appendChild(draggedItem);
-                } else {
-                    list.insertBefore(draggedItem, afterElement);
-                }
-                saveData();
-            }
-            return false;
-        }
-
-        function getDragAfterElement(container, y) {
-            const draggableElements = [...container.querySelectorAll('li:not(.dragging)')];
-            return draggableElements.reduce((closest, child) => {
-                const box = child.getBoundingClientRect();
-                const offset = y - box.top - box.height / 2;
-                if (offset < 0 && offset > closest.offset) {
-                    return { offset: offset, element: child };
-                } else {
-                    return closest;
-                }
-            }, { offset: Number.NEGATIVE_INFINITY }).element;
-        }
-
-        function formatText(str) {
-            if (!str) return str;
-            return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
-        }
-
-        function normalizeId(text) {
-            return 'meal-' + text.toLowerCase()
-                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                .replace(/[^a-z0-9]/g, '-');
-        }
-
-        function addMealItem(addButton, mealText = '') {
-            const mealCell = addButton.closest('.meal-cell');
-            let list = mealCell.querySelector('ul');
-            if (!list) {
-                list = document.createElement('ul');
-                mealCell.insertBefore(list, addButton);
-            }
-
-            const newItem = document.createElement('li');
-            newItem.className = 'editable';
-            newItem.draggable = true;
-            newItem.addEventListener('dragstart', handleDragStart);
-            newItem.addEventListener('dragend', handleDragEnd);
-            newItem.style.position = 'relative';
-            newItem.style.paddingRight = '45px'; // Más espacio para la flecha y la X
-            newItem.style.borderRadius = '4px';
-
-            const deleteBtn = document.createElement('span');
-            deleteBtn.innerHTML = '&times;';
-            deleteBtn.style.cssText = 'position: absolute; right: 8px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #e53e3e; font-weight: bold; font-size: 1.4em; line-height: 1;';
-            deleteBtn.onclick = (e) => {
-                e.stopPropagation();
-                newItem.remove();
-                saveData();
-            };
-
-            const arrowLink = document.createElement('a');
-            arrowLink.innerHTML = '➔';
-            arrowLink.style.cssText = 'position: absolute; right: 28px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #3182ce; font-weight: bold; font-size: 1.1em; line-height: 1; text-decoration: none;';
-            arrowLink.href = '#';
-            arrowLink.onclick = (e) => {
-                e.preventDefault();
-                const text = textNode.textContent.trim();
-                if (text) {
-                    const mealId = normalizeId(text);
-                    window.location.href = `compras.html#${mealId}`;
-                }
-            };
-
-            const textNode = document.createElement('span');
-            textNode.contentEditable = 'true';
-            textNode.textContent = mealText;
-
-            // Guardar nombre antiguo para actualizar lista de la compra si cambia
-            let oldName = mealText;
-            textNode.addEventListener('focus', () => {
-                oldName = textNode.textContent.trim();
-            });
-
-            textNode.addEventListener('blur', () => {
-                const newName = textNode.textContent.trim();
-                if (oldName && newName && oldName !== newName) {
-                    updateShoppingListMealName(oldName, newName);
-                }
-                saveData();
-            });
-
-            newItem.appendChild(textNode);
-            newItem.appendChild(arrowLink);
-            newItem.appendChild(deleteBtn);
-            list.appendChild(newItem);
-
-            if (mealText === '') {
-                textNode.focus();
-            }
-
-            return newItem;
-        }
-
-        function updateShoppingListMealName(oldName, newName) {
-            const currentYear = getCurrentYear();
-            const storageKeyYear = STORAGE_KEY + '_' + currentYear;
-            const savedData = localStorage.getItem(storageKeyYear);
-            if (!savedData) return;
-
-            const data = JSON.parse(savedData);
-            let changed = false;
-
-            if (data.shoppingList) {
-                data.shoppingList.forEach(item => {
-                    if (item.meal === oldName) {
-                        item.meal = newName;
-                        changed = true;
-                    }
-                });
-            }
-
-            if (changed) {
-                localStorage.setItem(storageKeyYear, JSON.stringify(data));
-                saveData(); // Sincronizar con Firebase
-            }
-        }
+        function formatText(str) { return str ? str.charAt(0).toUpperCase() + str.slice(1).toLowerCase() : ""; }
+        function normalizeId(t) { return 'meal-' + t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, '-'); }
 
         async function saveData() {
-            const currentYear = getCurrentYear();
+            if (isSaving) return;
+            isSaving = true;
+            const year = getCurrentYear();
             const data = getPlannerData();
-            data.mealPlan = [];
-
             const statusEl = document.getElementById('save-status');
-            if (statusEl) {
-                statusEl.textContent = '... Guardando';
-                statusEl.style.color = '#718096';
-                statusEl.style.opacity = '1';
-            }
+            if (statusEl) { statusEl.textContent = '... Guardando'; statusEl.style.color = '#718096'; statusEl.style.opacity = '1'; }
 
+            data.mealPlan = [];
             document.querySelectorAll('#meal-plan-table tbody tr').forEach(row => {
-                const dayText = formatText(row.cells[0].querySelector('span').textContent);
-                row.cells[0].querySelector('span').textContent = dayText;
-
-                const dayData = {
-                    day: dayText,
-                    Comida: [],
-                    Cena: []
-                };
-
-                row.cells[1].querySelectorAll('li span[contenteditable]').forEach(li => {
-                    const mealText = formatText(li.textContent || '');
-                    li.textContent = mealText;
-                    dayData.Comida.push(mealText);
-                });
-
-                row.cells[2].querySelectorAll('li span[contenteditable]').forEach(li => {
-                    const mealText = formatText(li.textContent || '');
-                    li.textContent = mealText;
-                    dayData.Cena.push(mealText);
-                });
-
-                data.mealPlan.push(dayData);
+                const day = { day: formatText(row.cells[0].querySelector('span').textContent), Comida: [], Cena: [] };
+                row.cells[1].querySelectorAll('li span[contenteditable]').forEach(li => day.Comida.push(formatText(li.textContent)));
+                row.cells[2].querySelectorAll('li span[contenteditable]').forEach(li => day.Cena.push(formatText(li.textContent)));
+                data.mealPlan.push(day);
             });
 
-            const storageKeyYear = STORAGE_KEY + '_' + currentYear;
-            localStorage.setItem(storageKeyYear, JSON.stringify(data));
+            localStorage.setItem(STORAGE_KEY + '_' + year, JSON.stringify(data));
 
-            // Guardar en Firebase (Realtime Database)
             try {
-                await db.ref("compras/" + currentYear).set(data);
-                console.log("Plan de comidas sincronizado con Firebase para " + currentYear);
-                if (statusEl) {
-                    statusEl.textContent = '✓ Guardado';
-                    statusEl.style.color = '#48bb78';
-                    setTimeout(() => { statusEl.style.opacity = '0'; }, 2000);
-                }
-            } catch (error) {
-                console.warn("Error Firebase:", error);
-                if (statusEl) {
-                    statusEl.textContent = '✗ Error';
-                    statusEl.style.color = '#e53e3e';
-                }
-            }
+                await db.ref("compras/" + year).set(data);
+                if (statusEl) { statusEl.textContent = '✓ Guardado'; statusEl.style.color = '#48bb78'; setTimeout(() => { if (statusEl.textContent === '✓ Guardado') statusEl.style.opacity = '0'; }, 2000); }
+            } catch (e) { if (statusEl) { statusEl.textContent = '✗ Error'; statusEl.style.color = '#e53e3e'; } }
+            finally { isSaving = false; }
+        }
+
+        function renderUI() {
+            if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.hasAttribute('contenteditable'))) return;
+            const data = getPlannerData();
+            const body = document.querySelector('#meal-plan-table tbody');
+            body.innerHTML = '';
+            if (data.mealPlan) data.mealPlan.forEach(d => addDay(d, false));
+            else { ['Viernes', 'Sábado', 'Domingo'].forEach(d => addDay({ day: d, Comida: [], Cena: [] }, false)); }
         }
 
         function createMealCell() {
-            return `
-                <div class="meal-cell" 
-                     ondragover="handleDragOver(event)" 
-                     ondragenter="handleDragEnter.call(this, event)" 
-                     ondragleave="handleDragLeave.call(this, event)" 
-                     ondrop="handleDrop.call(this, event)">
-                    <button class="add-meal-item-btn" onclick="addMealItem(this)">+</button>
-                </div>
-            `;
+            return `<div class="meal-cell" ondragover="event.preventDefault()" ondrop="handleDrop(event, this)"><button class="add-meal-item-btn" onclick="addMealItem(this)">+</button></div>`;
         }
 
-        function addDay(dayData = null) {
-            const tableBody = document.querySelector('#meal-plan-table tbody');
-            const newRow = tableBody.insertRow();
-            const dayName = dayData ? dayData.day : 'Nuevo Día';
-
-            newRow.innerHTML = `
-                <td class="editable">
-                    <span contenteditable="true" onblur="saveData()">${dayName}</span>
-                </td>
-                <td>${createMealCell()}</td>
-                <td>${createMealCell()}</td>
-                <td>
-                    <div class="actions-cell">
-                        <button class="button-move button-action" onclick="moveDayUp(this)">▲</button>
-                        <button class="button-move button-action" onclick="moveDayDown(this)">▼</button>
-                        <button class="button-delete button-action" onclick="removeDay(this)">×</button>
-                    </div>
-                </td>
-            `;
-
-            if (dayData) {
-                const mealCells = newRow.querySelectorAll('.meal-cell');
-                const comidaAddBtn = mealCells[0].querySelector('button');
-                const cenaAddBtn = mealCells[1].querySelector('button');
-
-                if (dayData.Comida && dayData.Comida.length > 0) {
-                    dayData.Comida.forEach(meal => addMealItem(comidaAddBtn, meal));
-                }
-                if (dayData.Cena && dayData.Cena.length > 0) {
-                    dayData.Cena.forEach(meal => addMealItem(cenaAddBtn, meal));
-                }
+        function addDay(data = null, triggerSave = true) {
+            const body = document.querySelector('#meal-plan-table tbody');
+            const row = body.insertRow();
+            row.innerHTML = `<td class="editable"><span contenteditable="true" onblur="saveData()">${data?.day || 'Nuevo Día'}</span></td><td>${createMealCell()}</td><td>${createMealCell()}</td><td><div class="actions-cell"><button class="button-action" onclick="moveRow(this, -1)">▲</button><button class="button-action" onclick="moveRow(this, 1)">▼</button><button class="button-action button-delete" onclick="this.closest('tr').remove(); saveData()">×</button></div></td>`;
+            if (data) {
+                const cells = row.querySelectorAll('.meal-cell');
+                if (data.Comida) data.Comida.forEach(m => addMealItem(cells[0].querySelector('button'), m, false));
+                if (data.Cena) data.Cena.forEach(m => addMealItem(cells[1].querySelector('button'), m, false));
             }
-
+            if (triggerSave) saveData();
         }
 
-        function removeDay(button) {
-            const row = button.closest('tr');
-            row.remove();
+        function addMealItem(btn, text = '', triggerSave = true) {
+            const cell = btn.closest('.meal-cell');
+            const list = cell.querySelector('ul') || document.createElement('ul');
+            if (!cell.querySelector('ul')) cell.insertBefore(list, btn);
+            const li = document.createElement('li'); li.className = 'editable'; li.draggable = true;
+            li.style.position = 'relative'; li.style.paddingRight = '45px'; li.style.borderRadius = '4px';
+            li.innerHTML = `<span contenteditable="true">${text}</span><a style="position:absolute;right:28px;top:50%;transform:translateY(-50%);cursor:pointer;color:#3182ce;text-decoration:none;" onclick="const t=this.previousElementSibling.textContent.trim(); if(t) window.location.href='compras.html#'+normalizeId(t)">➔</a><span style="position:absolute;right:8px;top:50%;transform:translateY(-50%);cursor:pointer;color:#e53e3e;font-weight:bold;" onclick="this.parentElement.remove(); saveData()">×</span>`;
+            li.ondragstart = e => { draggedItem = li; e.dataTransfer.effectAllowed = 'move'; };
+            li.ondragend = () => { document.querySelectorAll('.meal-cell').forEach(c => c.classList.remove('drag-over')); draggedItem = null; };
+            const span = li.querySelector('span');
+            let oldName = text;
+            span.onfocus = () => oldName = span.textContent.trim();
+            span.onblur = () => { const newName = span.textContent.trim(); if (oldName && newName && oldName !== newName) updateShoppingListMealName(oldName, newName); saveData(); };
+            list.appendChild(li);
+            if (text === '') span.focus();
+            if (triggerSave) saveData();
+        }
+
+        function updateShoppingListMealName(oldName, newName) {
+            const data = getPlannerData();
+            if (data.shoppingList) {
+                data.shoppingList.forEach(i => { if (i.meal === oldName) i.meal = newName; });
+                localStorage.setItem(STORAGE_KEY + '_' + getCurrentYear(), JSON.stringify(data));
+                saveData();
+            }
+        }
+
+        function handleDrop(e, cell) {
+            e.preventDefault();
+            if (draggedItem) {
+                const list = cell.querySelector('ul') || document.createElement('ul');
+                if (!cell.querySelector('ul')) cell.insertBefore(list, cell.querySelector('.add-meal-item-btn'));
+                list.appendChild(draggedItem); saveData();
+            }
+        }
+
+        function moveRow(btn, dir) {
+            const row = btn.closest('tr');
+            if (dir === -1 && row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling);
+            if (dir === 1 && row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling, row);
             saveData();
         }
 
-        function moveDayUp(button) {
-            const row = button.closest('tr');
-            const previousRow = row.previousElementSibling;
-            if (previousRow) {
-                row.parentNode.insertBefore(row, previousRow);
-                saveData();
-            }
-        }
-
-        function moveDayDown(button) {
-            const row = button.closest('tr');
-            const nextRow = row.nextElementSibling;
-            if (nextRow) {
-                row.parentNode.insertBefore(nextRow, row);
-                saveData();
-            }
-        }
-
-        async function loadData() {
-            const activeYear = localStorage.getItem(ACTIVE_YEAR_KEY) || "2025";
-            const yearSelect = document.getElementById('year-select');
-            if (yearSelect) yearSelect.value = activeYear;
-
-            const currentYear = getCurrentYear();
-            const storageKeyYear = STORAGE_KEY + '_' + currentYear;
-
-            // --- LÓGICA DE CARGA PRIORIZANDO FIREBASE ---
+        async function refreshFromFirebase() {
+            const year = getCurrentYear();
             try {
-                // 1. Intentar cargar el año actual de Firebase
-                let snapshot = await db.ref("compras/" + currentYear).once("value");
-                let dataToLoad = null;
-
-                if (snapshot.exists()) {
-                    dataToLoad = snapshot.val();
-                    console.log("Datos cargados desde Firebase para el año " + currentYear);
-                } else {
-                    // 2. Si no hay datos, intentar cargar 2025 como base desde Firebase
-                    console.log("No hay datos para " + currentYear + ", buscando base 2025 en Firebase...");
-                    const snapshot2025 = await db.ref("compras/2025").once("value");
-                    if (snapshot2025.exists()) {
-                        dataToLoad = snapshot2025.val();
-                        console.log("Datos de 2025 cargados como base desde Firebase");
-                    }
-                }
-
-                if (dataToLoad) {
-                    localStorage.setItem(storageKeyYear, JSON.stringify(dataToLoad));
-                }
-            } catch (error) {
-                console.warn("Error al conectar con Firebase, usando caché local:", error);
-            }
-
-            const data = getPlannerData();
-            const tableBody = document.querySelector('#meal-plan-table tbody');
-            tableBody.innerHTML = ''; // Limpiar la tabla antes de cargar
-
-            if (data.mealPlan && data.mealPlan.length > 0) {
-                data.mealPlan.forEach(dayData => addDay(dayData));
-            } else {
-                // Si no hay datos guardados, crear un estado inicial
-                addDay({ day: 'Viernes', Comida: [], Cena: [] });
-                addDay({ day: 'Sábado', Comida: [], Cena: [] });
-                addDay({ day: 'Domingo', Comida: [], Cena: [] });
-            }
-
-            // Configurar sincronización real-time
-            setupRealtimeSync();
+                const snap = await db.ref("compras/" + year).once("value");
+                if (snap.exists()) localStorage.setItem(STORAGE_KEY + '_' + year, JSON.stringify(snap.val()));
+                renderUI();
+            } catch (e) { console.warn(e); }
         }
 
-        window.onload = () => {
-            loadData();
-            if (typeof APP_VERSION !== 'undefined') {
-                document.getElementById('app-version').textContent = APP_VERSION;
-            }
-        };
-
-        // Escuchar cambios en el storage por si se actualiza el plan en otra pestaña
-        window.addEventListener('storage', (event) => {
-            if (event.key && event.key.startsWith(STORAGE_KEY)) {
-                if (!(document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT' || document.activeElement.hasAttribute('contenteditable')))) {
-                    loadData();
-                }
-            }
-        });
-
-        // --- SINCRONIZACIÓN REAL-TIME CON FIREBASE ---
         function setupRealtimeSync() {
-            const currentYear = getCurrentYear();
-            const syncRef = db.ref("compras/" + currentYear);
-
-            syncRef.off();
-
-            syncRef.on("value", (snapshot) => {
-                if (snapshot.exists()) {
-                    const remoteData = snapshot.val();
-                    const storageKeyYear = STORAGE_KEY + '_' + currentYear;
-                    const localData = JSON.parse(localStorage.getItem(storageKeyYear) || '{}');
-
-                    if (JSON.stringify(remoteData) !== JSON.stringify(localData)) {
-                        console.log("Actualización remota detectada");
-                        localStorage.setItem(storageKeyYear, JSON.stringify(remoteData));
-
-                        if (!(document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT' || document.activeElement.hasAttribute('contenteditable')))) {
-                            loadData();
-                        }
+            const year = getCurrentYear();
+            const ref = db.ref("compras/" + year);
+            ref.off();
+            ref.on("value", snap => {
+                if (snap.exists()) {
+                    const remote = JSON.stringify(snap.val());
+                    if (remote !== localStorage.getItem(STORAGE_KEY + '_' + year)) {
+                        localStorage.setItem(STORAGE_KEY + '_' + year, remote);
+                        renderUI();
                     }
                 }
             });
         }
-    </script>
 
+        window.onload = async () => {
+            document.getElementById('year-select').value = localStorage.getItem(ACTIVE_YEAR_KEY) || "2025";
+            await refreshFromFirebase();
+            setupRealtimeSync();
+            if (typeof APP_VERSION !== 'undefined') document.getElementById('app-version').textContent = APP_VERSION;
+        };
+        window.addEventListener('storage', e => { if (e.key?.startsWith(STORAGE_KEY)) renderUI(); });
+    </script>
 </body>
 
 </html>
