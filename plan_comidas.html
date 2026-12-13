@@ -642,14 +642,30 @@
             const currentYear = getCurrentYear();
             const storageKeyYear = STORAGE_KEY + '_' + currentYear;
 
-            // Intentar cargar de Firebase (Realtime Database)
+            // --- LÓGICA DE CARGA PRIORIZANDO FIREBASE ---
             try {
-                const snapshot = await db.ref("compras/" + currentYear).once("value");
+                // 1. Intentar cargar el año actual de Firebase
+                let snapshot = await db.ref("compras/" + currentYear).once("value");
+                let dataToLoad = null;
+
                 if (snapshot.exists()) {
-                    localStorage.setItem(storageKeyYear, JSON.stringify(snapshot.val()));
+                    dataToLoad = snapshot.val();
+                    console.log("Datos cargados desde Firebase para el año " + currentYear);
+                } else {
+                    // 2. Si no hay datos, intentar cargar 2025 como base desde Firebase
+                    console.log("No hay datos para " + currentYear + ", buscando base 2025 en Firebase...");
+                    const snapshot2025 = await db.ref("compras/2025").once("value");
+                    if (snapshot2025.exists()) {
+                        dataToLoad = snapshot2025.val();
+                        console.log("Datos de 2025 cargados como base desde Firebase");
+                    }
+                }
+
+                if (dataToLoad) {
+                    localStorage.setItem(storageKeyYear, JSON.stringify(dataToLoad));
                 }
             } catch (error) {
-                console.warn("Error al cargar de Firebase:", error);
+                console.warn("Error al conectar con Firebase, usando caché local:", error);
             }
 
             const data = getPlannerData();
