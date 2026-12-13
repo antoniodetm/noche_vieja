@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planificador de Comidas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Firebase SDK Compat -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <style>
+        body {
+            font-family: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.4;
+            background-color: #f0f2f5;
+            color: #4a5568;
+            margin: 0;
+            padding: 10px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            gap: 15px;
+        }
+
+        .card {
+            background: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .meal-cell ul {
+            padding-left: 0;
+            margin: 0;
+            list-style-type: none;
+        }
+
+        .meal-cell li {
+            padding: 2px 6px;
+            margin-bottom: 3px;
+            color: #2d3748;
+            font-size: 0.95em;
+        }
+
+        h1,
+        h2 {
+            color: #2c3e50;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 8px;
+            margin: 0 0 10px 0;
+        }
+
+        h1 {
+            color: #1a202c;
+            border: none;
+            margin-bottom: 0;
+            text-align: center;
+            font-size: 1.5em;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th,
+        td {
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 12px 10px;
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        tbody tr:nth-child(4n+1),
+        tbody tr:nth-child(4n+2) {
+            background-color: #ffffff;
+        }
+
+        tbody tr:nth-child(4n+3),
+        tbody tr:nth-child(4n) {
+            background-color: #f8fafc;
+        }
+
+        /* Colores pastel para diferenciar días */
+        tbody tr:nth-of-type(odd) td:first-child {
+            border-left: 5px solid #4299e1;
+            background-color: #ebf8ff;
+        }
+
+        tbody tr:nth-of-type(even) td:first-child {
+            border-left: 5px solid #48bb78;
+            background-color: #f0fff4;
+        }
+
+        tbody tr:hover {
+            background-color: #edf2f7 !important;
+        }
+
+        th {
+            font-weight: 600;
+            color: #718096;
+            text-transform: uppercase;
+            font-size: 0.8em;
+            letter-spacing: 0.5px;
+            background-color: #f7fafc;
+        }
+
+        .editable {
+            background-color: #ffffdd;
+            cursor: move;
+        }
+
+        .dragging {
+            opacity: 0.5;
+            border: 2px dashed #3182ce;
+        }
+
+        .meal-cell.drag-over {
+            background-color: #ebf8ff;
+            border: 2px dashed #3182ce;
+            border-radius: 4px;
+        }
+
+        button {
+            background-color: #3182ce;
+            color: white;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            margin-top: 5px;
+            transition: background-color 0.2s;
+        }
+
+        .button-move {
+            background-color: #718096;
+        }
+
+        .button-move:hover {
+            background-color: #4a5568;
+        }
+
+        .button-delete {
+            background-color: #e53e3e;
+        }
+
+        .button-delete:hover {
+            background-color: #c53030;
+        }
+
+        .actions-cell {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .button-action {
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 !important;
+            padding: 0 !important;
+            font-size: 0.9em;
+            border-radius: 4px;
+        }
+
+        .button-add {
+            width: 100%;
+        }
+
+        button:hover {
+            background-color: #2b6cb0;
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 8px;
+            padding: 8px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .nav-tabs a {
+            text-decoration: none;
+            color: #3182ce;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-weight: 500;
+            transition: background-color 0.2s, color 0.2s;
+            font-size: 0.9em;
+        }
+
+        .nav-tabs a:hover {
+            background-color: #ebf8ff;
+        }
+
+        .nav-tabs a.active {
+            background-color: #3182ce;
+            color: white;
+        }
+
+        .add-meal-item-btn {
+            font-size: 1.1em;
+            padding: 0;
+            margin-top: 4px;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <nav class="nav-tabs">
+            <a href="nochevieja.html">Planificador General</a>
+            <a href="plan_comidas.html" class="active">Plan de Comidas</a>
+            <a href="compras.html">Lista de la Compra</a>
+        </nav>
+
+        <h1 class="card">Plan de Comidas Semanal</h1>
+
+        <section class="card"
+            style="padding: 15px; background-color: #ebf8ff; border-left: 5px solid #3182ce; display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
+            <label for="year-select" style="font-weight: 600; color: #2b6cb0;">Año de Planificación:</label>
+            <select id="year-select" onchange="changeYear()" style="width: auto; padding: 4px 8px;">
+                <option value="2024">2024</option>
+                <option value="2025" selected>2025</option>
+                <option value="2026">2026</option>
+                <option value="2027">2027</option>
+                <option value="2028">2028</option>
+            </select>
+        </section>
+
+        <!-- SECCIÓN PLAN DE COMIDAS -->
+        <section id="plan-comidas" class="card">
+            <table id="meal-plan-table">
+                <thead>
+                    <tr>
+                        <th style="width: 15%;">Día</th>
+                        <th style="width: 35%;">Comida</th>
+                        <th style="width: 35%;">Cena</th>
+                        <th style="width: 15%;">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Las filas de los días se añadirán aquí -->
+                </tbody>
+            </table>
+            <button onclick="addDay()" class="button-add">Añadir Día</button>
+        </section>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'plannerData';
+        const ACTIVE_YEAR_KEY = 'activeYear';
+        let draggedItem = null;
+
+        function getCurrentYear() {
+            const yearSelect = document.getElementById('year-select');
+            if (yearSelect) return yearSelect.value;
+            return localStorage.getItem(ACTIVE_YEAR_KEY) || "2025";
+        }
+
+        async function changeYear() {
+            const yearSelect = document.getElementById('year-select');
+            if (yearSelect) {
+                localStorage.setItem(ACTIVE_YEAR_KEY, yearSelect.value);
+            }
+            await loadData();
+        }
+
+        function getPlannerData() {
+            const year = getCurrentYear();
+            const storageKeyYear = STORAGE_KEY + '_' + year;
+            let savedData = localStorage.getItem(storageKeyYear);
+
+            if (!savedData) {
+                // 1. Intentar cargar de 2025 como base para años posteriores
+                const data2025 = localStorage.getItem(STORAGE_KEY + '_2025');
+                if (data2025) {
+                    console.log("Copiando datos de 2025 como base para " + year);
+                    localStorage.setItem(storageKeyYear, data2025);
+                    savedData = data2025;
+                } else {
+                    // 2. Si no hay 2025, intentar migración de datos antiguos (sin año)
+                    const legacyData = localStorage.getItem(STORAGE_KEY);
+                    if (legacyData) {
+                        localStorage.setItem(storageKeyYear, legacyData);
+                        savedData = legacyData;
+                    }
+                }
+            }
+
+            return savedData ? JSON.parse(savedData) : { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
+        }
+
+        function handleDragStart(e) {
+            draggedItem = this;
+            this.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', this.querySelector('span[contenteditable]').textContent);
+        }
+
+        function handleDragEnd(e) {
+            this.classList.remove('dragging');
+            document.querySelectorAll('.meal-cell').forEach(cell => cell.classList.remove('drag-over'));
+            draggedItem = null;
+        }
+
+        function handleDragOver(e) {
+            if (e.preventDefault) {
+                e.preventDefault();
+            }
+            e.dataTransfer.dropEffect = 'move';
+            return false;
+        }
+
+        function handleDragEnter(e) {
+            this.classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            this.classList.remove('drag-over');
+        }
+
+        function handleDrop(e) {
+            if (e.stopPropagation) {
+                e.stopPropagation();
+            }
+
+            if (draggedItem) {
+                let list = this.querySelector('ul');
+                if (!list) {
+                    list = document.createElement('ul');
+                    const addButton = this.querySelector('.add-meal-item-btn');
+                    this.insertBefore(list, addButton);
+                }
+
+                const afterElement = getDragAfterElement(list, e.clientY);
+                if (afterElement == null) {
+                    list.appendChild(draggedItem);
+                } else {
+                    list.insertBefore(draggedItem, afterElement);
+                }
+                saveData();
+            }
+            return false;
+        }
+
+        function getDragAfterElement(container, y) {
+            const draggableElements = [...container.querySelectorAll('li:not(.dragging)')];
+            return draggableElements.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: child };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        function formatText(str) {
+            if (!str) return str;
+            return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+        }
+
+        function normalizeId(text) {
+            return 'meal-' + text.toLowerCase()
+                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^a-z0-9]/g, '-');
+        }
+
+        function addMealItem(addButton, mealText = '') {
+            const mealCell = addButton.closest('.meal-cell');
+            let list = mealCell.querySelector('ul');
+            if (!list) {
+                list = document.createElement('ul');
+                mealCell.insertBefore(list, addButton);
+            }
+
+            const newItem = document.createElement('li');
+            newItem.className = 'editable';
+            newItem.draggable = true;
+            newItem.addEventListener('dragstart', handleDragStart);
+            newItem.addEventListener('dragend', handleDragEnd);
+            newItem.style.position = 'relative';
+            newItem.style.paddingRight = '45px'; // Más espacio para la flecha y la X
+            newItem.style.borderRadius = '4px';
+
+            const deleteBtn = document.createElement('span');
+            deleteBtn.innerHTML = '&times;';
+            deleteBtn.style.cssText = 'position: absolute; right: 8px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #e53e3e; font-weight: bold; font-size: 1.4em; line-height: 1;';
+            deleteBtn.onclick = (e) => {
+                e.stopPropagation();
+                newItem.remove();
+                saveData();
+            };
+
+            const arrowLink = document.createElement('a');
+            arrowLink.innerHTML = '➔';
+            arrowLink.style.cssText = 'position: absolute; right: 28px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #3182ce; font-weight: bold; font-size: 1.1em; line-height: 1; text-decoration: none;';
+            arrowLink.href = '#';
+            arrowLink.onclick = (e) => {
+                e.preventDefault();
+                const text = textNode.textContent.trim();
+                if (text) {
+                    const mealId = normalizeId(text);
+                    window.location.href = `compras.html#${mealId}`;
+                }
+            };
+
+            const textNode = document.createElement('span');
+            textNode.contentEditable = 'true';
+            textNode.textContent = mealText;
+
+            // Guardar nombre antiguo para actualizar lista de la compra si cambia
+            let oldName = mealText;
+            textNode.addEventListener('focus', () => {
+                oldName = textNode.textContent.trim();
+            });
+
+            textNode.addEventListener('blur', () => {
+                const newName = textNode.textContent.trim();
+                if (oldName && newName && oldName !== newName) {
+                    updateShoppingListMealName(oldName, newName);
+                }
+                saveData();
+            });
+
+            newItem.appendChild(textNode);
+            newItem.appendChild(arrowLink);
+            newItem.appendChild(deleteBtn);
+            list.appendChild(newItem);
+
+            if (mealText === '') {
+                textNode.focus();
+            }
+
+            return newItem;
+        }
+
+        function updateShoppingListMealName(oldName, newName) {
+            const currentYear = getCurrentYear();
+            const storageKeyYear = STORAGE_KEY + '_' + currentYear;
+            const savedData = localStorage.getItem(storageKeyYear);
+            if (!savedData) return;
+
+            const data = JSON.parse(savedData);
+            let changed = false;
+
+            if (data.shoppingList) {
+                data.shoppingList.forEach(item => {
+                    if (item.meal === oldName) {
+                        item.meal = newName;
+                        changed = true;
+                    }
+                });
+            }
+
+            if (changed) {
+                localStorage.setItem(storageKeyYear, JSON.stringify(data));
+                saveData(); // Sincronizar con Firebase
+            }
+        }
+
+        async function saveData() {
+            const currentYear = getCurrentYear();
+            const data = getPlannerData();
+            data.mealPlan = [];
+
+            document.querySelectorAll('#meal-plan-table tbody tr').forEach(row => {
+                const dayText = formatText(row.cells[0].querySelector('span').textContent);
+                row.cells[0].querySelector('span').textContent = dayText;
+
+                const dayData = {
+                    day: dayText,
+                    Comida: [],
+                    Cena: []
+                };
+
+                row.cells[1].querySelectorAll('li span[contenteditable]').forEach(li => {
+                    const mealText = formatText(li.textContent || '');
+                    li.textContent = mealText;
+                    dayData.Comida.push(mealText);
+                });
+
+                row.cells[2].querySelectorAll('li span[contenteditable]').forEach(li => {
+                    const mealText = formatText(li.textContent || '');
+                    li.textContent = mealText;
+                    dayData.Cena.push(mealText);
+                });
+
+                data.mealPlan.push(dayData);
+            });
+
+            const storageKeyYear = STORAGE_KEY + '_' + currentYear;
+            localStorage.setItem(storageKeyYear, JSON.stringify(data));
+
+            // Guardar en Firebase
+            try {
+                await db.collection("compras").doc(currentYear).set(data);
+                console.log("Plan de comidas sincronizado con Firebase para " + currentYear);
+            } catch (error) {
+                console.warn("Error Firebase:", error);
+            }
+        }
+
+        function createMealCell() {
+            return `
+                <div class="meal-cell" 
+                     ondragover="handleDragOver(event)" 
+                     ondragenter="handleDragEnter.call(this, event)" 
+                     ondragleave="handleDragLeave.call(this, event)" 
+                     ondrop="handleDrop.call(this, event)">
+                    <button class="add-meal-item-btn" onclick="addMealItem(this)">+</button>
+                </div>
+            `;
+        }
+
+        function addDay(dayData = null) {
+            const tableBody = document.querySelector('#meal-plan-table tbody');
+            const newRow = tableBody.insertRow();
+            const dayName = dayData ? dayData.day : 'Nuevo Día';
+
+            newRow.innerHTML = `
+                <td class="editable">
+                    <span contenteditable="true" onblur="saveData()">${dayName}</span>
+                </td>
+                <td>${createMealCell()}</td>
+                <td>${createMealCell()}</td>
+                <td>
+                    <div class="actions-cell">
+                        <button class="button-move button-action" onclick="moveDayUp(this)">▲</button>
+                        <button class="button-move button-action" onclick="moveDayDown(this)">▼</button>
+                        <button class="button-delete button-action" onclick="removeDay(this)">×</button>
+                    </div>
+                </td>
+            `;
+
+            if (dayData) {
+                const mealCells = newRow.querySelectorAll('.meal-cell');
+                const comidaAddBtn = mealCells[0].querySelector('button');
+                const cenaAddBtn = mealCells[1].querySelector('button');
+
+                if (dayData.Comida && dayData.Comida.length > 0) {
+                    dayData.Comida.forEach(meal => addMealItem(comidaAddBtn, meal));
+                }
+                if (dayData.Cena && dayData.Cena.length > 0) {
+                    dayData.Cena.forEach(meal => addMealItem(cenaAddBtn, meal));
+                }
+            }
+
+        }
+
+        function removeDay(button) {
+            const row = button.closest('tr');
+            row.remove();
+            saveData();
+        }
+
+        function moveDayUp(button) {
+            const row = button.closest('tr');
+            const previousRow = row.previousElementSibling;
+            if (previousRow) {
+                row.parentNode.insertBefore(row, previousRow);
+                saveData();
+            }
+        }
+
+        function moveDayDown(button) {
+            const row = button.closest('tr');
+            const nextRow = row.nextElementSibling;
+            if (nextRow) {
+                row.parentNode.insertBefore(nextRow, row);
+                saveData();
+            }
+        }
+
+        async function loadData() {
+            const activeYear = localStorage.getItem(ACTIVE_YEAR_KEY) || "2026";
+            const yearSelect = document.getElementById('year-select');
+            if (yearSelect) yearSelect.value = activeYear;
+
+            const currentYear = getCurrentYear();
+            const storageKeyYear = STORAGE_KEY + '_' + currentYear;
+
+            // Intentar cargar de Firebase
+            try {
+                const doc = await db.collection("compras").doc(currentYear).get();
+                if (doc.exists) {
+                    localStorage.setItem(storageKeyYear, JSON.stringify(doc.data()));
+                }
+            } catch (error) {
+                console.warn("Error al cargar de Firebase:", error);
+            }
+
+            const data = getPlannerData();
+            const tableBody = document.querySelector('#meal-plan-table tbody');
+            tableBody.innerHTML = ''; // Limpiar la tabla antes de cargar
+
+            if (data.mealPlan && data.mealPlan.length > 0) {
+                data.mealPlan.forEach(dayData => addDay(dayData));
+            } else {
+                // Si no hay datos guardados, crear un estado inicial
+                addDay({ day: 'Viernes', Comida: [], Cena: [] });
+                addDay({ day: 'Sábado', Comida: [], Cena: [] });
+                addDay({ day: 'Domingo', Comida: [], Cena: [] });
+            }
+        }
+
+        window.onload = loadData;
+
+        // Escuchar cambios en el storage por si se actualiza el plan en otra pestaña
+        window.addEventListener('storage', (event) => {
+            if (event.key === STORAGE_KEY) {
+                loadData();
+            }
+        });
+    </script>
+
+</body>
+
+</html>

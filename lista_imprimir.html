@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lista de la Compra para Imprimir</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Firebase SDK Compat -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <style>
+        body {
+            font-family: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.4;
+            background-color: #f0f2f5;
+            color: #4a5568;
+            margin: 0;
+            padding: 10px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            display: grid;
+            gap: 15px;
+        }
+
+        .card {
+            background: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        h1,
+        h2 {
+            color: #2c3e50;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 8px;
+            margin: 0 0 10px 0;
+            font-size: 1.3em;
+        }
+
+        h1 {
+            text-align: center;
+            border: none;
+            font-size: 1.5em;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th,
+        td {
+            border-bottom: 1px solid #e2e8f0;
+            padding: 6px;
+            text-align: left;
+            font-size: 0.95em;
+        }
+
+        th {
+            font-weight: 600;
+            color: #718096;
+        }
+
+        .store-section {
+            margin-bottom: 15px;
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 8px;
+            padding: 8px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .nav-tabs a {
+            text-decoration: none;
+            color: #3182ce;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-weight: 500;
+            font-size: 0.9em;
+        }
+
+        .print-button {
+            background-color: #1abc9c;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 500;
+            margin-top: 10px;
+            width: 100%;
+        }
+
+        .filter-section {
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: none;
+            border: 2px solid #1abc9c;
+            box-shadow: 0 4px 15px rgba(26, 188, 156, 0.15);
+        }
+
+        .filter-group {
+            margin-bottom: 10px;
+        }
+
+        .filter-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+
+        .filter-group select {
+            width: 100%;
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e0;
+        }
+
+        @media print {
+
+            body,
+            .card {
+                background-color: #fff;
+                box-shadow: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .nav-tabs,
+            .print-button,
+            .filter-section {
+                display: none !important;
+            }
+
+            .container {
+                width: 100%;
+                max-width: 100%;
+                padding: 0;
+                gap: 15px;
+            }
+
+            .print-header {
+                display: block !important;
+                margin-bottom: 20px;
+                border-bottom: 2px solid #2c3e50;
+                padding-bottom: 10px;
+            }
+        }
+
+        .print-header {
+            display: none;
+        }
+
+        .item-checkbox {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            accent-color: #1abc9c;
+        }
+
+        .bought-item .item-name,
+        .bought-item .item-quantity {
+            text-decoration: line-through;
+            color: #a0aec0;
+        }
+
+        tr {
+            transition: background-color 0.2s;
+        }
+
+        tr:hover {
+            background-color: #f7fafc;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <nav class="nav-tabs">
+            <a href="nochevieja.html">Planificador General</a>
+            <a href="plan_comidas.html">Plan de Comidas</a>
+            <a href="compras.html">Lista de la Compra</a>
+        </nav>
+
+        <div class="card">
+            <div class="print-header" id="print-header-info">
+                <h1 style="text-align: left; margin: 0;">Lista de la Compra</h1>
+                <p id="filter-info" style="margin: 5px 0 0 0; font-weight: 500;"></p>
+            </div>
+
+            <h1 id="main-title">Lista de la Compra</h1>
+
+            <div id="filter-container" class="filter-section">
+                <h2 style="font-size: 1.1em; border: none;">Opciones de Impresión</h2>
+                <div class="filter-group">
+                    <label for="filter-store">Tienda:</label>
+                    <select id="filter-store" onchange="applyFilters()">
+                        <option value="">Todas las tiendas</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="filter-buyer">Comprador:</label>
+                    <select id="filter-buyer" onchange="applyFilters()">
+                        <option value="">Todos los compradores</option>
+                    </select>
+                </div>
+                <button class="print-button" onclick="window.print()" style="background-color: #2c3e50;">Confirmar e
+                    Imprimir</button>
+            </div>
+
+            <div id="printable-list-container">
+                <!-- La lista agrupada se generará aquí -->
+            </div>
+            <button id="initial-print-button" class="print-button" onclick="toggleFilters()">🖨️ Imprimir Lista</button>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'plannerData';
+        const ACTIVE_YEAR_KEY = 'activeYear';
+
+        function getCurrentYear() {
+            return localStorage.getItem(ACTIVE_YEAR_KEY) || "2025";
+        }
+
+        function formatText(str) {
+            if (!str) return str;
+            return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+        }
+
+        function getPlannerData() {
+            const year = getCurrentYear();
+            const storageKeyYear = STORAGE_KEY + '_' + year;
+            let savedData = localStorage.getItem(storageKeyYear);
+
+            if (!savedData) {
+                // 1. Intentar cargar de 2025 como base para años posteriores
+                const data2025 = localStorage.getItem(STORAGE_KEY + '_2025');
+                if (data2025) {
+                    console.log("Copiando datos de 2025 como base para " + year);
+                    localStorage.setItem(storageKeyYear, data2025);
+                    savedData = data2025;
+                } else {
+                    // 2. Si no hay 2025, intentar migración de datos antiguos (sin año)
+                    const legacyData = localStorage.getItem(STORAGE_KEY);
+                    if (legacyData) {
+                        localStorage.setItem(storageKeyYear, legacyData);
+                        savedData = legacyData;
+                    }
+                }
+            }
+
+            return savedData ? JSON.parse(savedData) : { shoppingList: [], stores: [], participants: [] };
+        }
+
+        function toggleFilters() {
+            const container = document.getElementById('filter-container');
+            const btn = document.getElementById('initial-print-button');
+            const title = document.getElementById('main-title');
+
+            // Usar getComputedStyle para mayor fiabilidad
+            const isHidden = window.getComputedStyle(container).display === 'none';
+
+            if (!isHidden) {
+                container.style.display = 'none';
+                btn.style.display = 'block';
+                title.style.display = 'block';
+            } else {
+                container.style.display = 'block';
+                btn.style.display = 'none';
+                title.style.display = 'none';
+                populateFilters();
+                // Hacer scroll al principio para ver bien el panel
+                window.scrollTo(0, 0);
+            }
+        }
+
+        function populateFilters() {
+            const data = getPlannerData();
+            const storeSelect = document.getElementById('filter-store');
+            const buyerSelect = document.getElementById('filter-buyer');
+
+            // Guardar valores actuales
+            const currentStore = storeSelect.value;
+            const currentBuyer = buyerSelect.value;
+
+            // Limpiar y rellenar tiendas
+            storeSelect.innerHTML = '<option value="">Todas las tiendas</option>';
+            const stores = data.stores || [];
+            stores.sort().forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s;
+                opt.textContent = s;
+                storeSelect.appendChild(opt);
+            });
+            const optSin = document.createElement('option');
+            optSin.value = 'Sin Asignar';
+            optSin.textContent = 'Sin Asignar';
+            storeSelect.appendChild(optSin);
+
+            // Limpiar y rellenar compradores
+            buyerSelect.innerHTML = '<option value="">Todos los compradores</option>';
+            const participants = data.participants || ["Marisa", "Tere", "Maruja"];
+            const buyers = [...participants, "BOTE"];
+            buyers.sort().forEach(b => {
+                const opt = document.createElement('option');
+                opt.value = b;
+                opt.textContent = b;
+                buyerSelect.appendChild(opt);
+            });
+
+            // Restaurar valores
+            storeSelect.value = currentStore;
+            buyerSelect.value = currentBuyer;
+        }
+
+        function applyFilters() {
+            const store = document.getElementById('filter-store').value;
+            const buyer = document.getElementById('filter-buyer').value;
+
+            const filterInfo = document.getElementById('filter-info');
+            let infoText = "";
+            if (store) infoText += `Tienda: ${store} | `;
+            if (buyer) infoText += `Comprador: ${buyer}`;
+            if (!infoText) infoText = "Todas las tiendas y compradores";
+            filterInfo.textContent = infoText;
+
+            loadAndRenderList(store, buyer);
+        }
+
+        async function loadAndRenderList(filterStore = '', filterBuyer = '') {
+            const currentYear = getCurrentYear();
+            const storageKeyYear = STORAGE_KEY + '_' + currentYear;
+
+            // Intentar cargar de Firebase antes de renderizar
+            try {
+                const doc = await db.collection("compras").doc(currentYear).get();
+                if (doc.exists) {
+                    localStorage.setItem(storageKeyYear, JSON.stringify(doc.data()));
+                    console.log("Datos cargados de Firebase para " + currentYear);
+                }
+            } catch (error) {
+                console.warn("Error Firebase:", error);
+            }
+
+            const data = getPlannerData();
+            const shoppingList = data.shoppingList || [];
+            const container = document.getElementById('printable-list-container');
+            container.innerHTML = '';
+
+            let filteredList = shoppingList;
+            if (filterStore) {
+                filteredList = filteredList.filter(item => (item.store || 'Sin Asignar') === filterStore);
+            }
+            if (filterBuyer) {
+                filteredList = filteredList.filter(item => item.buyer === filterBuyer);
+            }
+
+            if (filteredList.length === 0) {
+                container.innerHTML = '<p>No hay productos que coincidan con los filtros.</p>';
+                return;
+            }
+
+            const groupedByStore = filteredList.reduce((acc, item) => {
+                const store = item.store || 'Sin Asignar';
+                if (!acc[store]) {
+                    acc[store] = [];
+                }
+                acc[store].push(item);
+                return acc;
+            }, {});
+
+            // Determinar qué tiendas mostrar
+            let storesToShow = [];
+            if (filterStore) {
+                storesToShow = [filterStore];
+            } else {
+                storesToShow = [...(data.stores || [])];
+                storesToShow.sort((a, b) => a.localeCompare(b));
+                if (groupedByStore['Sin Asignar']) {
+                    storesToShow.push('Sin Asignar');
+                }
+            }
+
+            storesToShow.forEach(storeName => {
+                const items = groupedByStore[storeName];
+                if (items && items.length > 0) {
+                    let html = `<div class="store-section"><h2>${formatText(storeName)}</h2><table>`;
+                    items.forEach(item => {
+                        let buyerInfo = filterBuyer ? "" : (item.buyer ? ` <small>(${item.buyer})</small>` : "");
+                        html += `
+                            <tr onclick="toggleRow(event, this)">
+                                <td style="width: 40px; text-align: center; vertical-align: middle;">
+                                    <input type="checkbox" class="item-checkbox" onclick="event.stopPropagation(); toggleRow(event, this.parentElement.parentElement)">
+                                </td>
+                                <td style="width: 60%; vertical-align: middle;" class="item-name">${formatText(item.item)}${buyerInfo}</td>
+                                <td style="vertical-align: middle;" class="item-quantity">${formatText(item.quantity || '')}</td>
+                            </tr>`;
+                    });
+                    html += '</table></div>';
+                    container.innerHTML += html;
+                }
+            });
+        }
+
+        function toggleRow(e, row) {
+            const checkbox = row.querySelector('.item-checkbox');
+            // Si el clic no fue directamente en el checkbox, lo conmutamos
+            if (e.target !== checkbox) {
+                checkbox.checked = !checkbox.checked;
+            }
+
+            if (checkbox.checked) {
+                row.classList.add('bought-item');
+            } else {
+                row.classList.remove('bought-item');
+            }
+        }
+
+        window.onload = () => {
+            loadAndRenderList();
+            populateFilters();
+        };
+        window.addEventListener('storage', (event) => {
+            if (event.key === STORAGE_KEY) {
+                loadAndRenderList();
+            }
+        });
+    </script>
+
+</body>
+
+</html>

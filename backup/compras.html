@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lista de la Compra</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.4;
+            background-color: #f0f2f5;
+            color: #4a5568;
+            margin: 0;
+            padding: 10px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            gap: 15px;
+        }
+
+        .card {
+            background: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        h1 {
+            color: #1a202c;
+            border: none;
+            margin-bottom: 0;
+            text-align: center;
+            font-size: 1.5em;
+        }
+
+        h2 {
+            font-size: 1.3em;
+            margin: 0 0 10px 0;
+            color: #2c3e50;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th,
+        td {
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 4px 6px;
+            text-align: left;
+            vertical-align: middle;
+            font-size: 0.9em;
+        }
+
+        th {
+            font-weight: 600;
+            color: #718096;
+            text-transform: uppercase;
+            font-size: 0.8em;
+            letter-spacing: 0.5px;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        select {
+            width: 100%;
+            padding: 4px;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            box-sizing: border-box;
+            background-color: #fdfdfe;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            font-size: 0.9em;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: #4299e1;
+            box-shadow: 0 0 0 2px rgba(66, 153, 225, 0.2);
+        }
+
+        button {
+            background-color: #3182ce;
+            color: white;
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            margin-top: 5px;
+            transition: background-color 0.2s;
+        }
+
+        .button-delete {
+            background-color: #e53e3e;
+        }
+
+        .button-delete:hover {
+            background-color: #c53030;
+        }
+
+        button:hover {
+            background-color: #2b6cb0;
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 8px;
+            padding: 8px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .nav-tabs a {
+            text-decoration: none;
+            color: #3182ce;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-weight: 500;
+            transition: background-color 0.2s, color 0.2s;
+            font-size: 0.9em;
+        }
+
+        .nav-tabs a:hover {
+            background-color: #ebf8ff;
+        }
+
+        .nav-tabs a.active {
+            background-color: #3182ce;
+            color: white;
+        }
+
+        .day-container h3 {
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.2s;
+            border-radius: 4px;
+            padding: 5px;
+        }
+
+        .day-container h3:hover {
+            background-color: #edf2f7;
+        }
+
+        .toggle-icon {
+            margin-right: 8px;
+            font-size: 0.8em;
+            color: #718096;
+        }
+
+        .section-content {
+            margin-top: 10px;
+        }
+
+        h2 .toggle-icon {
+            font-size: 0.7em;
+            vertical-align: middle;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <nav class="nav-tabs">
+            <a href="nochevieja.html">Planificador General</a>
+            <a href="plan_comidas.html">Plan de Comidas</a>
+            <a href="compras.html" class="active">Lista de la Compra</a>
+            <a href="lista_imprimir.html" style="background-color: #e8f6f3; border: 1px solid #1abc9c;">🖨️ Imprimir
+                Lista</a>
+        </nav>
+
+        <h1 class="card">Lista de la Compra</h1>
+
+        <section class="card"
+            style="padding: 15px; background-color: #ebf8ff; border-left: 5px solid #3182ce; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <p style="margin: 0; font-size: 1.2em; font-weight: 600; color: #2b6cb0;">
+                Gasto Total Estimado: <span id="quick-total">0.00</span> €
+            </p>
+            <button onclick="resetShoppingList()"
+                style="background-color: #718096; margin-top: 0; display: flex; align-items: center; gap: 5px;">
+                🔄 Reiniciar Compras (Mantener Ingredientes)
+            </button>
+        </section>
+
+        <!-- SECCIÓN INGREDIENTES DEL MENÚ -->
+        <section id="menu-ingredients" class="card">
+            <h2 onclick="toggleSection(this)" style="cursor: pointer;"><span class="toggle-icon">▼</span>Ingredientes
+                por Plato (Menú)</h2>
+            <div class="section-content">
+                <p>Aquí puedes ver los platos de tu plan de comidas. Añade los ingredientes necesarios directamente a la
+                    lista de la compra.</p>
+                <div id="meal-plan-display" style="margin-top: 20px;">
+                    <!-- El plan de comidas se cargará aquí -->
+                </div>
+            </div>
+        </section>
+
+        <section id="desayuno-section" class="card">
+            <h2 onclick="toggleSection(this)"
+                style="cursor: pointer; display: flex; justify-content: space-between; align-items: center;">
+                <span><span class="toggle-icon">▼</span>☕ Desayuno</span>
+                <span class="day-total" style="font-size: 0.8em; color: #718096;">0.00 €</span>
+            </h2>
+            <div class="section-content">
+                <table id="desayuno-table" class="shopping-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 15%;">Comprador</th>
+                            <th style="width: 15%;">Tienda</th>
+                            <th style="width: 10%;">nº</th>
+                            <th style="width: 40%;">Ingrediente</th>
+                            <th style="display: none;">Plato</th>
+                            <th style="width: 15%;">Coste (€)</th>
+                            <th style="width: 5%;"></th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+                <button
+                    onclick="addShoppingItem({ meal: 'Desayuno' }, document.querySelector('#desayuno-table tbody'))">Añadir
+                    Desayuno</button>
+            </div>
+        </section>
+
+        <section id="bebidas-section" class="card">
+            <h2 onclick="toggleSection(this)"
+                style="cursor: pointer; display: flex; justify-content: space-between; align-items: center;">
+                <span><span class="toggle-icon">▼</span>🍷 Bebidas</span>
+                <span class="day-total" style="font-size: 0.8em; color: #718096;">0.00 €</span>
+            </h2>
+            <div class="section-content">
+                <table id="bebidas-table" class="shopping-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 15%;">Comprador</th>
+                            <th style="width: 15%;">Tienda</th>
+                            <th style="width: 10%;">nº</th>
+                            <th style="width: 40%;">Ingrediente</th>
+                            <th style="display: none;">Plato</th>
+                            <th style="width: 15%;">Coste (€)</th>
+                            <th style="width: 5%;"></th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+                <button
+                    onclick="addShoppingItem({ meal: 'Bebidas' }, document.querySelector('#bebidas-table tbody'))">Añadir
+                    Bebida</button>
+            </div>
+        </section>
+
+        <section id="lista-compra" class="card">
+            <h2 onclick="toggleSection(this)"
+                style="cursor: pointer; display: flex; justify-content: space-between; align-items: center;">
+                <span><span class="toggle-icon">▼</span>📦 Varios (sin plato asignado)</span>
+                <span class="day-total" style="font-size: 0.8em; color: #718096;">0.00 €</span>
+            </h2>
+            <div class="section-content">
+                <div id="shopping-list-container">
+                    <table id="shopping-list-table" class="shopping-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 15%;">Comprador</th>
+                                <th style="width: 15%;">Tienda</th>
+                                <th style="width: 10%;">nº</th>
+                                <th style="width: 40%;">Ingrediente</th>
+                                <th style="display: none;">Plato</th>
+                                <th style="width: 15%;">Coste (€)</th>
+                                <th style="width: 5%;"></th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <button
+                    onclick="addShoppingItem({ meal: 'Varios' }, document.querySelector('#shopping-list-table tbody'))">Añadir
+                    Producto Vario</button>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'plannerData';
+        let participants = [];
+        let buyers = [];
+
+        function formatText(str) {
+            if (!str) return str;
+            return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+        }
+
+        function getPlannerData() {
+            const savedData = localStorage.getItem(STORAGE_KEY);
+            return savedData ? JSON.parse(savedData) : { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
+        }
+
+        function updateDayTotals() {
+            // Actualizar totales para días (day-container)
+            document.querySelectorAll('.day-container').forEach(dayDiv => {
+                let dayTotal = 0;
+                dayDiv.querySelectorAll('.shopping-table tbody tr').forEach(row => {
+                    const costInput = row.cells[5].querySelector('input[type="number"]');
+                    if (costInput) {
+                        dayTotal += parseFloat(costInput.value) || 0;
+                    }
+                });
+                const dayTotalSpan = dayDiv.querySelector('.day-total');
+                if (dayTotalSpan) dayTotalSpan.textContent = dayTotal.toFixed(2) + ' €';
+            });
+
+            // Actualizar totales para secciones generales (Desayuno, Bebidas, Varios)
+            const sections = [
+                { id: 'desayuno-section', table: '#desayuno-table' },
+                { id: 'bebidas-section', table: '#bebidas-table' },
+                { id: 'lista-compra', table: '#shopping-list-table' }
+            ];
+
+            sections.forEach(sec => {
+                const secDiv = document.getElementById(sec.id);
+                if (!secDiv) return;
+                let secTotal = 0;
+                secDiv.querySelectorAll(`${sec.table} tbody tr`).forEach(row => {
+                    const costInput = row.cells[5].querySelector('input[type="number"]');
+                    if (costInput) {
+                        secTotal += parseFloat(costInput.value) || 0;
+                    }
+                });
+                const totalSpan = secDiv.querySelector('.day-total');
+                if (totalSpan) totalSpan.textContent = secTotal.toFixed(2) + ' €';
+            });
+        }
+
+        function saveData() {
+            const data = getPlannerData();
+            let total = 0;
+
+            data.shoppingList = [];
+
+            // Calcular totales por día
+            updateDayTotals();
+
+            // Seleccionar todas las filas de todas las tablas con la clase shopping-table
+            document.querySelectorAll('.shopping-table tbody tr').forEach(row => {
+                const buyerSelect = row.cells[0].querySelector('select');
+                const storeSelect = row.cells[1].querySelector('select');
+                const quantityInput = row.cells[2].querySelector('input[type="text"]');
+                const itemInput = row.cells[3].querySelector('input[type="text"]');
+                const costInput = row.cells[5].querySelector('input[type="number"]');
+
+                if (itemInput) {
+                    const formattedItem = formatText(itemInput.value);
+                    const formattedQuantity = formatText(quantityInput.value);
+                    const cost = parseFloat(costInput.value) || 0;
+                    total += cost;
+
+                    data.shoppingList.push({
+                        item: formattedItem,
+                        quantity: formattedQuantity,
+                        meal: row.cells[4].textContent.trim(),
+                        store: storeSelect.value,
+                        buyer: buyerSelect.value,
+                        cost: cost
+                    });
+                }
+            });
+
+            document.getElementById('quick-total').textContent = total.toFixed(2);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        }
+
+        function createParticipantOptions() {
+            if (buyers.length === 0) {
+                return '<option>Añade participantes en la pág. principal</option>';
+            }
+            let options = '<option value="">-- Selecciona --</option>';
+            buyers.forEach(p => {
+                options += `<option value="${p}">${p}</option>`;
+            });
+            return options;
+        }
+
+        function createParticipantDropdown() {
+            return `<select onchange="saveData()">${createParticipantOptions()}</select>`;
+        }
+
+        function createStoreOptions() {
+            const data = getPlannerData();
+            let stores = data.stores || [];
+            stores.sort((a, b) => a.localeCompare(b));
+
+            if (stores.length === 0) {
+                return '<option>Añade tiendas en el Planificador General</option>';
+            }
+            let options = '<option value="">-- Selecciona --</option>';
+            stores.forEach(s => {
+                options += `<option value="${s}">${s}</option>`;
+            });
+            return options;
+        }
+
+        function createStoreDropdown() {
+            return `<select onchange="saveData()">${createStoreOptions()}</select>`;
+        }
+
+        function addShoppingItem(item = { meal: 'Varios' }, targetTableBody = null) {
+            if (!targetTableBody) {
+                targetTableBody = document.querySelector('#shopping-list-table tbody');
+            }
+            const mealName = item.meal || 'Varios';
+            const newRow = targetTableBody.insertRow();
+
+            newRow.innerHTML = `
+                <td>${createParticipantDropdown()}</td>
+                <td>${createStoreDropdown()}</td>
+                <td><input type="text" placeholder="nº" onblur="this.value = formatText(this.value); saveData()" oninput="saveData()" value="${item.quantity || ''}"></td>
+                <td><input type="text" placeholder="Ingrediente" onblur="this.value = formatText(this.value); saveData()" oninput="saveData()" value="${item.item || ''}"></td>
+                <td style="display: none;">${mealName}</td>
+                <td><input type="number" placeholder="0.00" step="0.01" oninput="saveData()" value="${item.cost || ''}" style="text-align: right;"></td>
+                <td><button onclick="deleteRow(this)" class="button-delete" style="margin-top: 0; padding: 5px 10px;">×</button></td>
+            `;
+
+            // Asignar valores a los desplegables si existen en el item
+            if (item.buyer) {
+                newRow.cells[0].querySelector('select').value = item.buyer;
+            }
+            if (item.store) {
+                newRow.cells[1].querySelector('select').value = item.store;
+            }
+        }
+
+        function addIngredientFromMeal(button, mealName) {
+            const input = button.previousElementSibling;
+            const ingredientName = formatText(input.value.trim());
+            if (ingredientName) {
+                // Encontrar la tabla que pertenece a este plato
+                const mealContainer = button.closest('div');
+                const tableBody = mealContainer.querySelector('tbody');
+                addShoppingItem({ item: ingredientName, meal: mealName }, tableBody);
+                input.value = ''; // Limpiar el input
+                input.focus();
+                saveData();
+            }
+        }
+
+        function toggleSection(header) {
+            const container = header.parentElement;
+            const content = container.querySelector('.section-content');
+            const icon = header.querySelector('.toggle-icon');
+
+            if (content.style.display === 'none') {
+                content.style.display = 'block';
+                icon.textContent = '▼';
+            } else {
+                content.style.display = 'none';
+                icon.textContent = '▶';
+            }
+        }
+
+        function toggleDay(header) {
+            const container = header.parentElement;
+            const content = container.querySelector('.day-content');
+            const icon = header.querySelector('.toggle-icon');
+
+            if (content.style.display === 'none') {
+                content.style.display = 'block';
+                icon.textContent = '▼';
+            } else {
+                content.style.display = 'none';
+                icon.textContent = '▶';
+            }
+        }
+
+        function normalizeId(text) {
+            return 'meal-' + text.toLowerCase()
+                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^a-z0-9]/g, '-');
+        }
+
+        function renderMealPlanForShopping() {
+            const data = getPlannerData();
+            const displayDiv = document.getElementById('meal-plan-display');
+            displayDiv.innerHTML = '';
+
+            if (!data.mealPlan || data.mealPlan.length === 0) {
+                displayDiv.innerHTML = '<p>No hay un plan de comidas definido. Ve a la pestaña "Plan de Comidas" para crearlo.</p>';
+                return;
+            }
+
+            data.mealPlan.forEach(dayData => {
+                const hasComida = dayData.Comida && dayData.Comida.some(m => m.trim() !== '');
+                const hasCena = dayData.Cena && dayData.Cena.some(m => m.trim() !== '');
+
+                if (!hasComida && !hasCena) return;
+
+                const dayContainer = document.createElement('div');
+                dayContainer.className = 'day-container';
+                dayContainer.style.cssText = 'background: #f8fafc; padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #e2e8f0;';
+
+                const dayTitle = document.createElement('h3');
+                dayTitle.setAttribute('onclick', 'toggleDay(this)');
+                dayTitle.style.cssText = 'margin-top: 0; color: #2d3748; border-bottom: 2px solid #cbd5e0; padding-bottom: 5px; font-size: 1.1em; display: flex; justify-content: space-between; align-items: center;';
+                dayTitle.innerHTML = `
+                    <span><span class="toggle-icon">▼</span>${dayData.day}</span>
+                    <span class="day-total">0.00 €</span>
+                `;
+                dayContainer.appendChild(dayTitle);
+
+                const dayContent = document.createElement('div');
+                dayContent.className = 'day-content';
+                dayContainer.appendChild(dayContent);
+
+                const processMeals = (meals, label) => {
+                    if (!meals || meals.length === 0) return;
+                    const filteredMeals = meals.filter(m => m.trim() !== '');
+                    if (filteredMeals.length === 0) return;
+
+                    const labelDiv = document.createElement('h4');
+                    labelDiv.textContent = label;
+                    labelDiv.style.cssText = 'margin: 15px 0 5px 0; color: #3182ce; font-size: 0.9em; text-transform: uppercase; letter-spacing: 1px; border-left: 3px solid #3182ce; padding-left: 8px;';
+                    dayContent.appendChild(labelDiv);
+
+                    filteredMeals.forEach(meal => {
+                        const escapedMeal = meal.replace(/'/g, "\\'");
+                        const mealId = normalizeId(meal);
+                        const mealDiv = document.createElement('div');
+                        mealDiv.id = mealId;
+                        mealDiv.style.cssText = 'margin-top: 5px; margin-bottom: 15px; background: white; padding: 8px; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); transition: background-color 0.5s;';
+                        mealDiv.innerHTML = `
+                            <strong style="display: block; margin-bottom: 5px; color: #4a5568; font-size: 1em;">${meal}</strong>
+                            <table class="shopping-table" style="width: 100%; font-size: 0.9em; margin-top: 0;">
+                                <thead>
+                                    <tr style="background: #edf2f7;">
+                                        <th style="width: 15%;">Comprador</th>
+                                        <th style="width: 15%;">Tienda</th>
+                                        <th style="width: 10%;">nº</th>
+                                        <th style="width: 40%;">Ingrediente</th>
+                                        <th style="display: none;">Plato</th>
+                                        <th style="width: 15%;">Coste</th>
+                                        <th style="width: 5%;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Los ingredientes de este plato se cargarán aquí -->
+                                </tbody>
+                            </table>
+                            <div style="display: flex; gap: 8px; margin-top: 8px;">
+                                <input type="text" placeholder="Añadir ingrediente..." style="flex-grow: 1; padding: 4px;">
+                                <button onclick="addIngredientFromMeal(this, '${escapedMeal}')" style="margin-top: 0; padding: 4px 12px;">Añadir</button>
+                            </div>
+                        `;
+                        dayContent.appendChild(mealDiv);
+                    });
+                };
+
+                processMeals(dayData.Comida, '☀️ Comida');
+                processMeals(dayData.Cena, '🌙 Cena');
+
+                displayDiv.appendChild(dayContainer);
+            });
+        }
+
+        function resetShoppingList() {
+            if (confirm('¿Estás seguro de que quieres reiniciar la lista? Se borrarán los compradores, tiendas y costes, pero se mantendrán los ingredientes para volver a comprar.')) {
+                const rows = document.querySelectorAll('.shopping-table tbody tr');
+                rows.forEach(row => {
+                    const buyerSelect = row.cells[0].querySelector('select');
+                    const storeSelect = row.cells[1].querySelector('select');
+                    const costInput = row.cells[5].querySelector('input[type="number"]');
+
+                    if (buyerSelect) buyerSelect.value = '';
+                    if (storeSelect) storeSelect.value = '';
+                    if (costInput) costInput.value = '';
+                });
+                saveData();
+                alert('Lista reiniciada. Se han mantenido los ingredientes y cantidades.');
+            }
+        }
+
+        function deleteRow(btn) {
+            const row = btn.parentNode.parentNode;
+            row.parentNode.removeChild(row);
+            saveData();
+        }
+
+        function updateDropdowns() {
+            const selects = document.querySelectorAll('.shopping-table select');
+            const data = getPlannerData();
+
+            selects.forEach(select => {
+                const selectedValue = select.value;
+                const cellIndex = select.parentElement.cellIndex;
+
+                if (cellIndex === 1) { // Tienda
+                    select.innerHTML = createStoreOptions();
+                } else if (cellIndex === 0) { // Comprador
+                    select.innerHTML = createParticipantOptions();
+                }
+
+                if (selectedValue && select.querySelector(`option[value="${selectedValue}"]`)) {
+                    select.value = selectedValue;
+                }
+            });
+        }
+
+        function loadData() {
+            const data = getPlannerData();
+            participants = data.participants && data.participants.length > 0 ? data.participants : ["Marisa", "Tere", "Maruja"];
+            buyers = [...participants, "BOTE"];
+
+            // 1. Renderizar la estructura de los platos primero
+            renderMealPlanForShopping();
+
+            // 2. Limpiar las tablas de secciones generales
+            const desayunoTableBody = document.querySelector('#desayuno-table tbody');
+            const bebidasTableBody = document.querySelector('#bebidas-table tbody');
+            const variousTableBody = document.querySelector('#shopping-list-table tbody');
+
+            if (desayunoTableBody) desayunoTableBody.innerHTML = '';
+            if (bebidasTableBody) bebidasTableBody.innerHTML = '';
+            if (variousTableBody) variousTableBody.innerHTML = '';
+
+            // 3. Distribuir los elementos de la lista de la compra
+            if (data.shoppingList && data.shoppingList.length > 0) {
+                data.shoppingList.forEach(item => {
+                    const mealName = item.meal || 'Varios';
+
+                    if (mealName === 'Desayuno') {
+                        addShoppingItem(item, desayunoTableBody);
+                    } else if (mealName === 'Bebidas') {
+                        addShoppingItem(item, bebidasTableBody);
+                    } else if (mealName === 'Varios' || mealName === '') {
+                        addShoppingItem(item, variousTableBody);
+                    } else {
+                        // Buscar la tabla del plato correspondiente
+                        // Buscamos una tabla que tenga un strong hermano anterior con el nombre del plato
+                        const allTables = document.querySelectorAll('.shopping-table');
+                        let found = false;
+                        allTables.forEach(table => {
+                            const mealTitle = table.previousElementSibling;
+                            if (mealTitle && mealTitle.tagName === 'STRONG' && mealTitle.textContent.trim() === mealName.trim()) {
+                                addShoppingItem(item, table.querySelector('tbody'));
+                                found = true;
+                            }
+                        });
+
+                        // Si por alguna razón el plato ya no existe en el menú, lo ponemos en Varios
+                        if (!found) {
+                            addShoppingItem(item, variousTableBody);
+                        }
+                    }
+                });
+            }
+            updateDropdowns();
+
+            // Calcular total rápido al cargar
+            let quickTotal = 0;
+            if (data.shoppingList) {
+                data.shoppingList.forEach(item => quickTotal += (parseFloat(item.cost) || 0));
+            }
+            document.getElementById('quick-total').textContent = quickTotal.toFixed(2);
+            updateDayTotals();
+        }
+
+        // --- INICIALIZACIÓN ---
+        window.onload = loadData;
+
+        // Escuchar cambios en el storage por si se añade un participante en otra pestaña
+        window.addEventListener('storage', (event) => {
+            if (event.key === STORAGE_KEY && !document.hasFocus()) {
+                loadData();
+            }
+        });
+
+        // Resaltar elemento si viene de un ancla
+        function highlightAnchor() {
+            const hash = window.location.hash;
+            if (hash && hash.startsWith('#meal-')) {
+                const target = document.querySelector(hash);
+                if (target) {
+                    // Asegurar que la sección de ingredientes esté abierta
+                    const sectionContent = document.querySelector('#menu-ingredients .section-content');
+                    const sectionHeader = document.querySelector('#menu-ingredients h2');
+                    if (sectionContent && sectionContent.style.display === 'none') {
+                        toggleSection(sectionHeader);
+                    }
+
+                    // Asegurar que el contenedor del día también esté abierto
+                    const dayContent = target.closest('.day-content');
+                    if (dayContent && dayContent.style.display === 'none') {
+                        const dayTitle = dayContent.previousElementSibling;
+                        if (dayTitle) toggleDay(dayTitle);
+                    }
+
+                    // Resaltar
+                    target.style.backgroundColor = '#fff9c4';
+                    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    setTimeout(() => {
+                        target.style.backgroundColor = 'white';
+                    }, 2000);
+                }
+            }
+        }
+
+        window.addEventListener('hashchange', highlightAnchor);
+        // También al cargar, por si ya hay un hash
+        window.addEventListener('load', () => {
+            setTimeout(highlightAnchor, 500); // Un pequeño delay para que dé tiempo a renderizar
+        });
+    </script>
+
+</body>
+
+</html>
