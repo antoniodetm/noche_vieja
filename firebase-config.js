@@ -5,11 +5,12 @@ const APP_VERSION = "1.0.3";
 const firebaseConfig = {
     apiKey: "AIzaSyArwel_EcbrX8gFogXAwDOwlmUDqsi0hTA",
     authDomain: "compras-58fd2.firebaseapp.com",
-    databaseURL: "https://compras-58fd2-default-rtdb.europe-west1.firebasedatabase.app/",
+    databaseURL: "https://compras-58fd2-default-rtdb.europe-west1.firebasedatabase.app",
     projectId: "compras-58fd2",
-    storageBucket: "compras-58fd2.appspot.com",
-    messagingSenderId: "123456789",
-    appId: "1:123456789:web:abcdef"
+    storageBucket: "compras-58fd2.firebasestorage.app",
+    messagingSenderId: "591579835512",
+    appId: "1:591579835512:web:8da32af8f587dbfafb918d",
+    measurementId: "G-EXCRMPVJ53"
 };
 
 // Inicializar Firebase si no se ha inicializado previamente
