@@ -307,6 +307,11 @@
         </section>
     </div>
 
+    <footer
+        style="text-align: center; margin-top: 20px; padding: 10px; color: #718096; font-size: 0.8em; border-top: 1px solid #e2e8f0;">
+        Versión: <span id="app-version"></span>
+    </footer>
+
     <script>
         const STORAGE_KEY = 'plannerData';
         const ACTIVE_YEAR_KEY = 'activeYear';
@@ -682,7 +687,12 @@
             }
         }
 
-        window.onload = loadData;
+        window.onload = () => {
+            loadData();
+            if (typeof APP_VERSION !== 'undefined') {
+                document.getElementById('app-version').textContent = APP_VERSION;
+            }
+        };
 
         // Escuchar cambios en el storage por si se actualiza el plan en otra pestaña
         window.addEventListener('storage', (event) => {
