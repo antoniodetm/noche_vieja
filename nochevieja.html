@@ -11,7 +11,7 @@
     <!-- Firebase SDK Compat -->
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
-    <script src="firebase-config.js?v=1.0.3"></script>
+    <script src="firebase-config.js?v=1.0.4"></script>
     <style>
         body {
             font-family: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -311,9 +311,6 @@
                     <button onclick="resetData()" class="button-delete"
                         style="margin-top: 0; background-color: #f56565; padding: 6px 10px; font-size: 0.85em;">🗑️
                         Resetear Todo</button>
-                    <button onclick="copyTo2025()"
-                        style="background-color: #667eea; margin-top: 0; padding: 6px 10px; font-size: 0.85em;">📋
-                        Copiar a 2025</button>
                 </div>
             </div>
         </section>
@@ -813,23 +810,6 @@
             if (confirm('¿Estás seguro de que quieres borrar TODOS los datos? Esta acción no se puede deshacer.')) {
                 localStorage.removeItem(STORAGE_KEY);
                 window.location.reload();
-            }
-        }
-
-        async function copyTo2025() {
-            const currentYear = getCurrentYear();
-            if (currentYear === "2025") {
-                alert('Ya estás en el año 2025.');
-                return;
-            }
-            if (confirm(`¿Quieres copiar todos los datos actuales del año ${currentYear} al año 2025? Se sobrescribirán los datos de 2025.`)) {
-                const data = getPlannerData();
-                try {
-                    await db.ref("compras/2025").set(data);
-                    alert('Datos copiados a 2025 correctamente en Firebase.');
-                } catch (error) {
-                    alert('Error al copiar datos: ' + error.message);
-                }
             }
         }
 

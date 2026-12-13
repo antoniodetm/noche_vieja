@@ -1,6 +1,6 @@
 // --- CONFIGURACIÓN FIREBASE (Centralizada) ---
 // Reemplaza estos valores con los de tu proyecto en la Consola de Firebase (https://console.firebase.google.com/)
-const APP_VERSION = "1.0.3";
+const APP_VERSION = "1.0.4";
 
 const firebaseConfig = {
     apiKey: "AIzaSyArwel_EcbrX8gFogXAwDOwlmUDqsi0hTA",
