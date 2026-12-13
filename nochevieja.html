@@ -10,7 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
     <!-- Firebase SDK Compat -->
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
     <script src="firebase-config.js"></script>
     <style>
         body {
@@ -472,9 +472,9 @@
             const storageKeyYear = STORAGE_KEY + '_' + currentYear;
             localStorage.setItem(storageKeyYear, JSON.stringify(data));
 
-            // Guardar en Firebase
+            // Guardar en Firebase (Realtime Database)
             try {
-                await db.collection("compras").doc(currentYear).set(data);
+                await db.ref("compras/" + currentYear).set(data);
                 console.log("Sincronizado con Firebase para el año " + currentYear);
             } catch (error) {
                 console.warn("Error al sincronizar con Firebase:", error);
@@ -490,11 +490,11 @@
             const currentYear = getCurrentYear();
             const storageKeyYear = STORAGE_KEY + '_' + currentYear;
 
-            // Intentar cargar de Firebase primero
+            // Intentar cargar de Firebase primero (Realtime Database)
             try {
-                const doc = await db.collection("compras").doc(currentYear).get();
-                if (doc.exists) {
-                    localStorage.setItem(storageKeyYear, JSON.stringify(doc.data()));
+                const snapshot = await db.ref("compras/" + currentYear).once("value");
+                if (snapshot.exists()) {
+                    localStorage.setItem(storageKeyYear, JSON.stringify(snapshot.val()));
                     console.log("Datos cargados de Firebase");
                 }
             } catch (error) {

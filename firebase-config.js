@@ -1,10 +1,11 @@
 // --- CONFIGURACIÓN FIREBASE (Centralizada) ---
 // Reemplaza estos valores con los de tu proyecto en la Consola de Firebase (https://console.firebase.google.com/)
 const firebaseConfig = {
-    apiKey: "AIzaSy...",
-    authDomain: "tu-proyecto.firebaseapp.com",
-    projectId: "tu-proyecto-id",
-    storageBucket: "tu-proyecto.appspot.com",
+    apiKey: "AIzaSyArwel_EcbrX8gFogXAwDOwlmUDqsi0hTA",
+    authDomain: "compras-58fd2.firebaseapp.com",
+    databaseURL: "https://compras-58fd2-default-rtdb.europe-west1.firebasedatabase.app/",
+    projectId: "compras-58fd2",
+    storageBucket: "compras-58fd2.appspot.com",
     messagingSenderId: "123456789",
     appId: "1:123456789:web:abcdef"
 };
@@ -13,4 +14,4 @@ const firebaseConfig = {
 if (!firebase.apps.length) {
     firebase.initializeApp(firebaseConfig);
 }
-const db = firebase.firestore();
+const db = firebase.database(); // Cambiado de firestore a database
