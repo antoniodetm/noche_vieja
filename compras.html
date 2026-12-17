@@ -93,6 +93,11 @@
             box-shadow: 0 0 0 2px rgba(66, 153, 225, 0.2);
         }
 
+        .shopping-table td:nth-child(5) input {
+            font-weight: 600;
+            color: #2d3748;
+        }
+
         button {
             background-color: #3182ce;
             color: white;
@@ -252,10 +257,11 @@
                 <table id="desayuno-table" class="shopping-table">
                     <thead>
                         <tr>
+                            <th style="width: 5%;"></th>
                             <th style="width: 15%;">Comprador</th>
                             <th style="width: 15%;">Tienda</th>
                             <th style="width: 10%;">nº</th>
-                            <th style="width: 40%;">Ingrediente</th>
+                            <th style="width: 35%;">Ingrediente</th>
                             <th style="display: none;">Plato</th>
                             <th style="width: 15%;">Coste</th>
                             <th style="width: 5%;"></th>
@@ -279,10 +285,11 @@
                 <table id="bebidas-table" class="shopping-table">
                     <thead>
                         <tr>
+                            <th style="width: 5%;"></th>
                             <th style="width: 15%;">Comprador</th>
                             <th style="width: 15%;">Tienda</th>
                             <th style="width: 10%;">nº</th>
-                            <th style="width: 40%;">Ingrediente</th>
+                            <th style="width: 35%;">Ingrediente</th>
                             <th style="display: none;">Plato</th>
                             <th style="width: 15%;">Coste</th>
                             <th style="width: 5%;"></th>
@@ -306,10 +313,11 @@
                 <table id="shopping-list-table" class="shopping-table">
                     <thead>
                         <tr>
+                            <th style="width: 5%;"></th>
                             <th style="width: 15%;">Comprador</th>
                             <th style="width: 15%;">Tienda</th>
                             <th style="width: 10%;">nº</th>
-                            <th style="width: 40%;">Ingrediente</th>
+                            <th style="width: 35%;">Ingrediente</th>
                             <th style="display: none;">Plato</th>
                             <th style="width: 15%;">Coste</th>
                             <th style="width: 5%;"></th>
@@ -356,7 +364,7 @@
         function updateDayTotals() {
             document.querySelectorAll('.day-container, #desayuno-section, #bebidas-section, #lista-compra').forEach(sec => {
                 let total = 0;
-                sec.querySelectorAll('.shopping-table tbody tr').forEach(row => { total += parseFloat(row.cells[5].querySelector('input')?.value) || 0; });
+                sec.querySelectorAll('.shopping-table tbody tr').forEach(row => { total += parseFloat(row.cells[6].querySelector('input')?.value) || 0; });
                 const span = sec.querySelector('.day-total');
                 if (span) span.textContent = total.toFixed(2) + ' €';
             });
@@ -370,15 +378,16 @@
 
             data.shoppingList = [];
             document.querySelectorAll('.shopping-table tbody tr').forEach(row => {
-                const itemInput = row.cells[3].querySelector('input');
+                const itemInput = row.cells[4].querySelector('input');
                 if (itemInput && itemInput.value.trim()) {
                     data.shoppingList.push({
-                        buyer: row.cells[0].querySelector('select').value,
-                        store: row.cells[1].querySelector('select').value,
-                        quantity: row.cells[2].querySelector('input').value,
+                        bought: row.cells[0].querySelector('input').checked,
+                        buyer: row.cells[1].querySelector('select').value,
+                        store: row.cells[2].querySelector('select').value,
+                        quantity: row.cells[3].querySelector('input').value,
                         item: formatText(itemInput.value.trim()),
-                        meal: row.cells[4].textContent.trim(),
-                        cost: parseFloat(row.cells[5].querySelector('input').value) || 0
+                        meal: row.cells[5].textContent.trim(),
+                        cost: parseFloat(row.cells[6].querySelector('input').value) || 0
                     });
                 }
             });
@@ -414,6 +423,7 @@
             Object.values(bodies).forEach(b => b.innerHTML = '');
 
             if (data.shoppingList) {
+                const seen = new Set();
                 data.shoppingList.forEach(item => {
                     const meal = item.meal || 'Varios';
                     let target = bodies[meal];
@@ -437,6 +447,7 @@
             if (!target) return;
             const row = target.insertRow();
             row.innerHTML = `
+                <td><input type="checkbox" onchange="saveData()" ${item.bought ? 'checked' : ''}></td>
                 <td><select onchange="saveData()">${createOptions(buyers, item.buyer)}</select></td>
                 <td><select onchange="saveData()">${createOptions(getPlannerData().stores, item.store)}</select></td>
                 <td><input type="text" placeholder="nº" onblur="saveData()"></td>
@@ -445,10 +456,10 @@
                 <td><input type="number" placeholder="0.00" step="0.01" oninput="updateDayTotals()" onblur="saveData()" style="text-align: right;"></td>
                 <td><button onclick="this.closest('tr').remove(); saveData()" class="button-delete">×</button></td>
             `;
-            row.cells[2].querySelector('input').value = item.quantity || '';
-            row.cells[3].querySelector('input').value = item.item || '';
-            row.cells[4].textContent = item.meal || 'Varios';
-            row.cells[5].querySelector('input').value = item.cost || '';
+            row.cells[3].querySelector('input').value = item.quantity || '';
+            row.cells[4].querySelector('input').value = item.item || '';
+            row.cells[5].textContent = item.meal || 'Varios';
+            row.cells[6].querySelector('input').value = item.cost || '';
             if (triggerSave) saveData();
         }
 
@@ -462,8 +473,8 @@
             const stores = getPlannerData().stores;
             document.querySelectorAll('.shopping-table').forEach(t => {
                 t.querySelectorAll('tr').forEach(r => {
-                    const s1 = r.cells[0]?.querySelector('select'); if (s1) { const v = s1.value; s1.innerHTML = createOptions(buyers, v); }
-                    const s2 = r.cells[1]?.querySelector('select'); if (s2) { const v = s2.value; s2.innerHTML = createOptions(stores, v); }
+                    const s1 = r.cells[1]?.querySelector('select'); if (s1) { const v = s1.value; s1.innerHTML = createOptions(buyers, v); }
+                    const s2 = r.cells[2]?.querySelector('select'); if (s2) { const v = s2.value; s2.innerHTML = createOptions(stores, v); }
                 });
             });
         }
@@ -487,7 +498,7 @@
                     meals.filter(m => m.trim()).forEach(m => {
                         const mealName = m.trim();
                         const mDiv = document.createElement('div'); mDiv.className = 'meal-card'; mDiv.id = normalizeId(mealName); mDiv.style.cssText = 'margin-top: 5px; margin-bottom: 15px; background: white; padding: 8px; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);';
-                        mDiv.innerHTML = `<strong></strong><table class="shopping-table"><thead><tr><th style="width:15%">Comprador</th><th style="width:15%">Tienda</th><th style="width:10%">nº</th><th style="width:40%">Ingrediente</th><th style="display:none">Plato</th><th style="width:15%">Coste</th><th style="width:5%"></th></tr></thead><tbody></tbody></table><div style="display:flex;gap:8px;margin-top:8px"><input type="text" placeholder="Añadir ingrediente..." style="flex-grow:1"><button type="button">Añadir</button></div>`;
+                        mDiv.innerHTML = `<strong></strong><table class="shopping-table"><thead><tr><th style="width:5%"></th><th style="width:15%">Comprador</th><th style="width:15%">Tienda</th><th style="width:10%">nº</th><th style="width:35%">Ingrediente</th><th style="display:none">Plato</th><th style="width:15%">Coste</th><th style="width:5%"></th></tr></thead><tbody></tbody></table><div style="display:flex;gap:8px;margin-top:8px"><input type="text" placeholder="Añadir ingrediente..." style="flex-grow:1"><button type="button">Añadir</button></div>`;
                         mDiv.querySelector('strong').textContent = mealName;
                         const input = mDiv.querySelector('div input[type="text"]');
                         const addBtn = mDiv.querySelector('div button');
@@ -544,9 +555,10 @@
         function resetShoppingList() {
             if (confirm('¿Reiniciar lista?')) {
                 document.querySelectorAll('.shopping-table tbody tr').forEach(row => {
-                    row.cells[0].querySelector('select').value = '';
+                    row.cells[0].querySelector('input').checked = false;
                     row.cells[1].querySelector('select').value = '';
-                    row.cells[5].querySelector('input[type="number"]').value = '';
+                    row.cells[2].querySelector('select').value = '';
+                    row.cells[6].querySelector('input[type="number"]').value = '';
                 });
                 saveData();
             }

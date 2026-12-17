@@ -175,6 +175,11 @@
             accent-color: #1abc9c;
         }
 
+        .item-name {
+            font-weight: 600;
+            color: #2d3748;
+        }
+
         .bought-item .item-name,
         .bought-item .item-quantity {
             text-decoration: line-through;
@@ -285,25 +290,7 @@
             const year = getCurrentYear();
             const storageKeyYear = STORAGE_KEY + '_' + year;
             let savedData = localStorage.getItem(storageKeyYear);
-
-            if (!savedData) {
-                // 1. Intentar cargar de 2025 como base para años posteriores
-                const data2025 = localStorage.getItem(STORAGE_KEY + '_2025');
-                if (data2025) {
-                    console.log("Copiando datos de 2025 como base para " + year);
-                    localStorage.setItem(storageKeyYear, data2025);
-                    savedData = data2025;
-                } else {
-                    // 2. Si no hay 2025, intentar migración de datos antiguos (sin año)
-                    const legacyData = localStorage.getItem(STORAGE_KEY);
-                    if (legacyData) {
-                        localStorage.setItem(storageKeyYear, legacyData);
-                        savedData = legacyData;
-                    }
-                }
-            }
-
-            return savedData ? JSON.parse(savedData) : { shoppingList: [], stores: [], participants: [] };
+            return savedData ? JSON.parse(savedData) : { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
         }
 
         function toggleFilters() {
@@ -381,6 +368,26 @@
             loadAndRenderList(store, buyer);
         }
 
+        let lastRemoteUpdate = 0;
+
+        function setupRealtimeSync() {
+            const year = getCurrentYear();
+            const ref = db.ref("compras/" + year);
+            ref.off();
+            ref.on("value", snap => {
+                if (Date.now() - lastRemoteUpdate < 2000) return;
+                if (snap.exists()) {
+                    const remote = JSON.stringify(snap.val());
+                    if (remote !== localStorage.getItem(STORAGE_KEY + '_' + year)) {
+                        localStorage.setItem(STORAGE_KEY + '_' + year, remote);
+                        const store = document.getElementById('filter-store').value;
+                        const buyer = document.getElementById('filter-buyer').value;
+                        loadAndRenderList(store, buyer);
+                    }
+                }
+            });
+        }
+
         async function loadAndRenderList(filterStore = '', filterBuyer = '') {
             const currentYear = getCurrentYear();
             const storageKeyYear = STORAGE_KEY + '_' + currentYear;
@@ -456,10 +463,12 @@
                     let html = `<div class="store-section"><h2>${formatText(storeName)}</h2><table>`;
                     items.forEach(item => {
                         let buyerInfo = filterBuyer ? "" : (item.buyer ? ` <small>(${item.buyer})</small>` : "");
+                        const isBought = item.bought === true;
                         html += `
-                            <tr onclick="toggleRow(event, this)">
+                            <tr class="${isBought ? 'bought-item' : ''}" onclick="toggleRow(event, this)" 
+                                data-item="${item.item}" data-meal="${item.meal || ''}" data-buyer="${item.buyer || ''}" data-store="${item.store || ''}" data-quantity="${item.quantity || ''}">
                                 <td style="width: 40px; text-align: center; vertical-align: middle;">
-                                    <input type="checkbox" class="item-checkbox" onclick="event.stopPropagation(); toggleRow(event, this.parentElement.parentElement)">
+                                    <input type="checkbox" class="item-checkbox" ${isBought ? 'checked' : ''} onclick="event.stopPropagation(); toggleRow(event, this.parentElement.parentElement)">
                                 </td>
                                 <td style="width: 60%; vertical-align: middle;" class="item-name">${formatText(item.item)}${buyerInfo}</td>
                                 <td style="vertical-align: middle;" class="item-quantity">${formatText(item.quantity || '')}</td>
@@ -471,9 +480,8 @@
             });
         }
 
-        function toggleRow(e, row) {
+        async function toggleRow(e, row) {
             const checkbox = row.querySelector('.item-checkbox');
-            // Si el clic no fue directamente en el checkbox, lo conmutamos
             if (e.target !== checkbox) {
                 checkbox.checked = !checkbox.checked;
             }
@@ -483,10 +491,51 @@
             } else {
                 row.classList.remove('bought-item');
             }
+
+            // Persistir cambio
+            const itemData = {
+                item: row.dataset.item,
+                meal: row.dataset.meal,
+                buyer: row.dataset.buyer,
+                store: row.dataset.store,
+                quantity: row.dataset.quantity,
+                bought: checkbox.checked
+            };
+
+            const data = getPlannerData();
+            const year = getCurrentYear();
+
+            // Buscar el item en la lista original y actualizarlo
+            let found = false;
+            if (data.shoppingList) {
+                for (let i = 0; i < data.shoppingList.length; i++) {
+                    const it = data.shoppingList[i];
+                    if (it.item === itemData.item &&
+                        (it.meal || '') === itemData.meal &&
+                        (it.buyer || '') === itemData.buyer &&
+                        (it.store || '') === itemData.store &&
+                        (it.quantity || '') === itemData.quantity) {
+                        it.bought = itemData.bought;
+                        found = true;
+                        break;
+                    }
+                }
+            }
+
+            if (found) {
+                localStorage.setItem(STORAGE_KEY + '_' + year, JSON.stringify(data));
+                try {
+                    lastRemoteUpdate = Date.now();
+                    await db.ref("compras/" + year).set(data);
+                } catch (err) {
+                    console.error("Error al guardar estado comprado:", err);
+                }
+            }
         }
 
-        window.onload = () => {
-            loadAndRenderList();
+        window.onload = async () => {
+            await loadAndRenderList();
+            setupRealtimeSync();
             populateFilters();
             if (typeof APP_VERSION !== 'undefined') {
                 document.getElementById('app-version').textContent = APP_VERSION;
