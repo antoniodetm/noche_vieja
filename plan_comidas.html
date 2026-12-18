@@ -274,7 +274,19 @@
             const key = STORAGE_KEY + '_' + year;
             const saved = localStorage.getItem(key);
             if (!saved && year === "2026") return JSON.parse(localStorage.getItem(STORAGE_KEY + '_2025') || 'null') || { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
-            return saved ? JSON.parse(saved) : { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
+            if (!saved) return { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
+            try {
+                const data = JSON.parse(saved);
+                if (data.shoppingList && !Array.isArray(data.shoppingList)) {
+                    data.shoppingList = Object.values(data.shoppingList).filter(i => i !== null);
+                }
+                if (data.mealPlan && !Array.isArray(data.mealPlan)) {
+                    data.mealPlan = Object.values(data.mealPlan).filter(i => i !== null);
+                }
+                return data;
+            } catch (e) {
+                return { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
+            }
         }
 
         function formatText(str) { return str ? str.charAt(0).toUpperCase() + str.slice(1).toLowerCase() : ""; }
@@ -336,7 +348,7 @@
             if (!cell.querySelector('ul')) cell.insertBefore(list, btn);
             const li = document.createElement('li'); li.className = 'editable'; li.draggable = true;
             li.style.position = 'relative'; li.style.paddingRight = '45px'; li.style.borderRadius = '4px';
-            li.innerHTML = `<span contenteditable="true">${text}</span><a style="position:absolute;right:28px;top:50%;transform:translateY(-50%);cursor:pointer;color:#3182ce;text-decoration:none;" onclick="const t=this.previousElementSibling.textContent.trim(); if(t) window.location.href='compras.html#'+normalizeId(t)">➔</a><span style="position:absolute;right:8px;top:50%;transform:translateY(-50%);cursor:pointer;color:#e53e3e;font-weight:bold;" onclick="this.parentElement.remove(); saveData()">×</span>`;
+            li.innerHTML = `<span contenteditable="true">${text}</span><a style="position:absolute;right:28px;top:50%;transform:translateY(-50%);cursor:pointer;color:#3182ce;text-decoration:none;" onclick="const t=this.previousElementSibling.textContent.trim(); if(t) window.location.href='compras.html#'+normalizeId(t)">➔</a><span style="position:absolute;right:8px;top:50%;transform:translateY(-50%);cursor:pointer;color:#e53e3e;font-weight:bold;" onclick="deleteMealItem(this)">×</span>`;
             li.ondragstart = e => { draggedItem = li; e.dataTransfer.effectAllowed = 'move'; };
             li.ondragend = () => { document.querySelectorAll('.meal-cell').forEach(c => c.classList.remove('drag-over')); draggedItem = null; };
             const span = li.querySelector('span');
@@ -346,6 +358,23 @@
             list.appendChild(li);
             if (text === '') span.focus();
             if (triggerSave) saveData();
+        }
+
+        function deleteMealItem(btn) {
+            const li = btn.parentElement;
+            const text = li.querySelector('span').textContent.trim();
+            if (text && confirm(`¿Borrar "${text}" y sus ingredientes de la lista de la compra?`)) {
+                const data = getPlannerData();
+                if (data.shoppingList) {
+                    data.shoppingList = data.shoppingList.filter(i => i.meal !== text);
+                    localStorage.setItem(STORAGE_KEY + '_' + getCurrentYear(), JSON.stringify(data));
+                }
+                li.remove();
+                saveData();
+            } else if (!text) {
+                li.remove();
+                saveData();
+            }
         }
 
         function updateShoppingListMealName(oldName, newName) {

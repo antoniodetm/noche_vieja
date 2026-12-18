@@ -358,7 +358,19 @@
             const year = getCurrentYear();
             const key = STORAGE_KEY + '_' + year;
             const saved = localStorage.getItem(key);
-            return saved ? JSON.parse(saved) : { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
+            if (!saved) return { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
+            try {
+                const data = JSON.parse(saved);
+                if (data.shoppingList && !Array.isArray(data.shoppingList)) {
+                    data.shoppingList = Object.values(data.shoppingList).filter(i => i !== null);
+                }
+                if (data.mealPlan && !Array.isArray(data.mealPlan)) {
+                    data.mealPlan = Object.values(data.mealPlan).filter(i => i !== null);
+                }
+                return data;
+            } catch (e) {
+                return { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
+            }
         }
 
         function updateDayTotals() {
@@ -541,11 +553,13 @@
             const ref = db.ref("compras/" + year);
             ref.off();
             ref.on("value", snap => {
-                if (Date.now() - lastRemoteUpdate < 2000) return; // Ignorar cambios propios recientes
                 if (snap.exists()) {
-                    const remote = JSON.stringify(snap.val());
-                    if (remote !== localStorage.getItem(STORAGE_KEY + '_' + year)) {
-                        localStorage.setItem(STORAGE_KEY + '_' + year, remote);
+                    const remoteData = snap.val();
+                    const remoteStr = JSON.stringify(remoteData);
+                    const localStr = localStorage.getItem(STORAGE_KEY + '_' + year);
+
+                    if (remoteStr !== localStr) {
+                        localStorage.setItem(STORAGE_KEY + '_' + year, remoteStr);
                         renderUI();
                     }
                 }

@@ -290,7 +290,19 @@
             const year = getCurrentYear();
             const storageKeyYear = STORAGE_KEY + '_' + year;
             let savedData = localStorage.getItem(storageKeyYear);
-            return savedData ? JSON.parse(savedData) : { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
+            if (!savedData) return { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
+            try {
+                const data = JSON.parse(savedData);
+                if (data.shoppingList && !Array.isArray(data.shoppingList)) {
+                    data.shoppingList = Object.values(data.shoppingList).filter(i => i !== null);
+                }
+                if (data.mealPlan && !Array.isArray(data.mealPlan)) {
+                    data.mealPlan = Object.values(data.mealPlan).filter(i => i !== null);
+                }
+                return data;
+            } catch (e) {
+                return { participants: ["Marisa", "Tere", "Maruja"], shoppingList: [], mealPlan: [], stores: ["Mercadona", "Lidl", "Carnicería", "Frutería"] };
+            }
         }
 
         function toggleFilters() {
@@ -365,7 +377,7 @@
             if (!infoText) infoText = "Todas las tiendas y compradores";
             filterInfo.textContent = infoText;
 
-            loadAndRenderList(store, buyer);
+            loadAndRenderList(store, buyer, false); // No forzar Firebase al filtrar
         }
 
         let lastRemoteUpdate = 0;
@@ -375,11 +387,13 @@
             const ref = db.ref("compras/" + year);
             ref.off();
             ref.on("value", snap => {
-                if (Date.now() - lastRemoteUpdate < 2000) return;
                 if (snap.exists()) {
-                    const remote = JSON.stringify(snap.val());
-                    if (remote !== localStorage.getItem(STORAGE_KEY + '_' + year)) {
-                        localStorage.setItem(STORAGE_KEY + '_' + year, remote);
+                    const remoteData = snap.val();
+                    const remoteStr = JSON.stringify(remoteData);
+                    const localStr = localStorage.getItem(STORAGE_KEY + '_' + year);
+
+                    if (remoteStr !== localStr) {
+                        localStorage.setItem(STORAGE_KEY + '_' + year, remoteStr);
                         const store = document.getElementById('filter-store').value;
                         const buyer = document.getElementById('filter-buyer').value;
                         loadAndRenderList(store, buyer);
@@ -388,51 +402,51 @@
             });
         }
 
-        async function loadAndRenderList(filterStore = '', filterBuyer = '') {
+        async function loadAndRenderList(filterStore = '', filterBuyer = '', forceFirebaseFetch = false) {
             const currentYear = getCurrentYear();
             const storageKeyYear = STORAGE_KEY + '_' + currentYear;
 
-            // --- LÓGICA DE CARGA PRIORIZANDO FIREBASE ---
-            try {
-                // 1. Intentar cargar el año actual de Firebase
-                let snapshot = await db.ref("compras/" + currentYear).once("value");
-                let dataToLoad = null;
+            // --- LÓGICA DE CARGA PRIORIZANDO FIREBASE solo si se solicita o en carga inicial ---
+            if (forceFirebaseFetch && typeof db !== 'undefined') {
+                try {
+                    let snapshot = await db.ref("compras/" + currentYear).once("value");
+                    let dataToLoad = null;
 
-                if (snapshot.exists()) {
-                    dataToLoad = snapshot.val();
-                    console.log("Datos cargados desde Firebase para el año " + currentYear);
-                } else {
-                    // 2. Si no hay datos, intentar cargar 2025 como base desde Firebase
-                    console.log("No hay datos para " + currentYear + ", buscando base 2025 en Firebase...");
-                    const snapshot2025 = await db.ref("compras/2025").once("value");
-                    if (snapshot2025.exists()) {
-                        dataToLoad = snapshot2025.val();
-                        console.log("Datos de 2025 cargados como base desde Firebase");
+                    if (snapshot.exists()) {
+                        dataToLoad = snapshot.val();
+                    } else {
+                        const snapshot2025 = await db.ref("compras/2025").once("value");
+                        if (snapshot2025.exists()) dataToLoad = snapshot2025.val();
                     }
-                }
 
-                if (dataToLoad) {
-                    localStorage.setItem(storageKeyYear, JSON.stringify(dataToLoad));
+                    if (dataToLoad) {
+                        localStorage.setItem(storageKeyYear, JSON.stringify(dataToLoad));
+                    }
+                } catch (error) {
+                    console.warn("Error al conectar con Firebase:", error);
                 }
-            } catch (error) {
-                console.warn("Error al conectar con Firebase, usando caché local:", error);
             }
 
             const data = getPlannerData();
             const shoppingList = data.shoppingList || [];
             const container = document.getElementById('printable-list-container');
+            if (!container) return;
             container.innerHTML = '';
 
             let filteredList = shoppingList;
             if (filterStore) {
-                filteredList = filteredList.filter(item => (item.store || 'Sin Asignar') === filterStore);
+                if (filterStore === 'Sin Asignar') {
+                    filteredList = filteredList.filter(item => !item.store || item.store === 'Sin Asignar');
+                } else {
+                    filteredList = filteredList.filter(item => item.store === filterStore);
+                }
             }
             if (filterBuyer) {
                 filteredList = filteredList.filter(item => item.buyer === filterBuyer);
             }
 
             if (filteredList.length === 0) {
-                container.innerHTML = '<p>No hay productos que coincidan con los filtros.</p>';
+                container.innerHTML = '<p style="text-align: center; padding: 20px; color: #718096;">No hay productos que coincidan con los filtros seleccionados.</p>';
                 return;
             }
 
@@ -445,17 +459,11 @@
                 return acc;
             }, {});
 
-            // Determinar qué tiendas mostrar
-            let storesToShow = [];
-            if (filterStore) {
-                storesToShow = [filterStore];
-            } else {
-                storesToShow = [...(data.stores || [])];
-                storesToShow.sort((a, b) => a.localeCompare(b));
-                if (groupedByStore['Sin Asignar']) {
-                    storesToShow.push('Sin Asignar');
-                }
-            }
+            let storesToShow = Object.keys(groupedByStore).sort((a, b) => {
+                if (a === 'Sin Asignar') return 1;
+                if (b === 'Sin Asignar') return -1;
+                return a.localeCompare(b);
+            });
 
             storesToShow.forEach(storeName => {
                 const items = groupedByStore[storeName];
@@ -463,14 +471,15 @@
                     let html = `<div class="store-section"><h2>${formatText(storeName)}</h2><table>`;
                     items.forEach(item => {
                         let buyerInfo = filterBuyer ? "" : (item.buyer ? ` <small>(${item.buyer})</small>` : "");
+                        const mealInfo = item.meal && item.meal !== 'Varios' ? ` <small style="color: #718096; font-style: italic;">[${item.meal}]</small>` : "";
                         const isBought = item.bought === true;
                         html += `
                             <tr class="${isBought ? 'bought-item' : ''}" onclick="toggleRow(event, this)" 
-                                data-item="${item.item}" data-meal="${item.meal || ''}" data-buyer="${item.buyer || ''}" data-store="${item.store || ''}" data-quantity="${item.quantity || ''}">
+                                data-item="${item.item || ''}" data-meal="${item.meal || ''}" data-buyer="${item.buyer || ''}" data-store="${item.store || ''}" data-quantity="${item.quantity || ''}">
                                 <td style="width: 40px; text-align: center; vertical-align: middle;">
                                     <input type="checkbox" class="item-checkbox" ${isBought ? 'checked' : ''} onclick="event.stopPropagation(); toggleRow(event, this.parentElement.parentElement)">
                                 </td>
-                                <td style="width: 60%; vertical-align: middle;" class="item-name">${formatText(item.item)}${buyerInfo}</td>
+                                <td style="width: 60%; vertical-align: middle;" class="item-name">${formatText(item.item || 'Sin nombre')}${mealInfo}${buyerInfo}</td>
                                 <td style="vertical-align: middle;" class="item-quantity">${formatText(item.quantity || '')}</td>
                             </tr>`;
                     });
@@ -492,30 +501,29 @@
                 row.classList.remove('bought-item');
             }
 
-            // Persistir cambio
-            const itemData = {
+            // Obtener datos frescos antes de modificar y guardar
+            const year = getCurrentYear();
+            const data = getPlannerData();
+
+            // Buscar el item en la lista original y actualizarlo
+            const itemToFind = {
                 item: row.dataset.item,
                 meal: row.dataset.meal,
                 buyer: row.dataset.buyer,
                 store: row.dataset.store,
-                quantity: row.dataset.quantity,
-                bought: checkbox.checked
+                quantity: row.dataset.quantity
             };
 
-            const data = getPlannerData();
-            const year = getCurrentYear();
-
-            // Buscar el item en la lista original y actualizarlo
             let found = false;
             if (data.shoppingList) {
                 for (let i = 0; i < data.shoppingList.length; i++) {
                     const it = data.shoppingList[i];
-                    if (it.item === itemData.item &&
-                        (it.meal || '') === itemData.meal &&
-                        (it.buyer || '') === itemData.buyer &&
-                        (it.store || '') === itemData.store &&
-                        (it.quantity || '') === itemData.quantity) {
-                        it.bought = itemData.bought;
+                    if (it && it.item === itemToFind.item &&
+                        (it.meal || '') === itemToFind.meal &&
+                        (it.buyer || '') === itemToFind.buyer &&
+                        (it.store || '') === itemToFind.store &&
+                        (it.quantity || '') === itemToFind.quantity) {
+                        it.bought = checkbox.checked;
                         found = true;
                         break;
                     }
@@ -525,8 +533,9 @@
             if (found) {
                 localStorage.setItem(STORAGE_KEY + '_' + year, JSON.stringify(data));
                 try {
-                    lastRemoteUpdate = Date.now();
-                    await db.ref("compras/" + year).set(data);
+                    if (typeof db !== 'undefined') {
+                        await db.ref("compras/" + year).set(data);
+                    }
                 } catch (err) {
                     console.error("Error al guardar estado comprado:", err);
                 }
@@ -534,7 +543,7 @@
         }
 
         window.onload = async () => {
-            await loadAndRenderList();
+            await loadAndRenderList('', '', true); // Forzar carga desde Firebase al iniciar
             setupRealtimeSync();
             populateFilters();
             if (typeof APP_VERSION !== 'undefined') {
@@ -542,8 +551,10 @@
             }
         };
         window.addEventListener('storage', (event) => {
-            if (event.key === STORAGE_KEY) {
-                loadAndRenderList();
+            if (event.key && event.key.startsWith(STORAGE_KEY)) {
+                const store = document.getElementById('filter-store').value;
+                const buyer = document.getElementById('filter-buyer').value;
+                loadAndRenderList(store, buyer);
             }
         });
     </script>
